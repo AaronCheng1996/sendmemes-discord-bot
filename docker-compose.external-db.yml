@@ -86,6 +86,36 @@ services:
     networks:
       - shared_net
 
+  # The site for browsing the collection. Needs VIEWER_API_KEY in .env. This is
+  # the one to put on the internet, behind a reverse proxy with HTTPS.
+  # `docker compose -f docker-compose.external-db.yml logs web` shows the link
+  # that creates the first account.
+  web:
+    image: aaron850130/sendmemes-web:latest
+    container_name: sendmemes-web
+    environment:
+      # By container name: other stacks on shared_net may have an `app` too.
+      BOT_URL: http://sendmemes-discord-bot:8080
+      BOT_VIEWER_KEY: ${VIEWER_API_KEY}
+      NSFW_FOLDERS: ${WEB_NSFW_FOLDERS:-}
+      ADMIN_LINK: ${WEB_ADMIN_LINK:-}
+      CACHE_THUMB_MB: ${WEB_CACHE_THUMB_MB:-512}
+      CACHE_MEDIA_MB: ${WEB_CACHE_MEDIA_MB:-4096}
+      TZ: ${TZ:-Asia/Taipei}
+    ports:
+      - "8092:8095"
+    volumes:
+      - web_data:/data
+    depends_on:
+      - app
+    restart: unless-stopped
+    networks:
+      - shared_net
+
+volumes:
+  # Accounts (accounts.json, worth backing up) and the picture cache.
+  web_data:
+
 networks:
   shared_net:
     name: shared_net

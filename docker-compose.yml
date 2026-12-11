@@ -115,6 +115,32 @@ services:
         aliases:
           - ui.lvh.me
 
+  # The site for browsing the collection, built from the web/ submodule. It
+  # needs VIEWER_API_KEY in .env, and exits without it. `docker compose logs
+  # web` shows the link that creates the first account.
+  web:
+    container_name: web
+    build:
+      context: ./web
+    environment:
+      BOT_URL: "http://app:8080"
+      BOT_VIEWER_KEY: "${VIEWER_API_KEY}"
+      NSFW_FOLDERS: "${WEB_NSFW_FOLDERS}"
+      ADMIN_LINK: "${WEB_ADMIN_LINK}"
+      CACHE_THUMB_MB: "${WEB_CACHE_THUMB_MB:-512}"
+      CACHE_MEDIA_MB: "${WEB_CACHE_MEDIA_MB:-4096}"
+      TZ: "${TZ:-Asia/Taipei}"
+    ports:
+      - "8082:8095"
+    volumes:
+      - web_data:/data
+    depends_on:
+      - app
+    networks:
+      app_network:
+        aliases:
+          - web.lvh.me
+
   nginx:
     container_name: nginx
     image: nginx:1.31.3-alpine
@@ -137,3 +163,4 @@ networks:
 
 volumes:
   db_data:
+  web_data:

@@ -9,6 +9,7 @@ env:
   DOCKER_HUB_USERNAME: ${{ vars.DOCKER_HUB_USERNAME || 'aaron850130' }}
   BACKEND_IMAGE: sendmemes-discord-bot
   UI_IMAGE: sendmemes-ui
+  WEB_IMAGE: sendmemes-web
 
 jobs:
   build-and-push:
@@ -44,3 +45,10 @@ jobs:
           docker push "$DOCKER_HUB_USERNAME/$UI_IMAGE:${IMAGE_TAG}"
           docker tag "$DOCKER_HUB_USERNAME/$UI_IMAGE:${IMAGE_TAG}" "$DOCKER_HUB_USERNAME/$UI_IMAGE:latest"
           docker push "$DOCKER_HUB_USERNAME/$UI_IMAGE:latest"
+
+      - name: Build and Push web
+        run: |
+          docker build -t "$DOCKER_HUB_USERNAME/$WEB_IMAGE:${IMAGE_TAG}" ./web
+          docker push "$DOCKER_HUB_USERNAME/$WEB_IMAGE:${IMAGE_TAG}"
+          docker tag "$DOCKER_HUB_USERNAME/$WEB_IMAGE:${IMAGE_TAG}" "$DOCKER_HUB_USERNAME/$WEB_IMAGE:latest"
+          docker push "$DOCKER_HUB_USERNAME/$WEB_IMAGE:latest"

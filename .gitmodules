@@ -1,3 +1,6 @@
 [submodule "ui"]
 	path = ui
 	url = git@github.com:AaronCheng1996/sendmemes-ui.git
+[submodule "web"]
+	path = web
+	url = https://github.com/AaronCheng1996/sendmemes-web.git

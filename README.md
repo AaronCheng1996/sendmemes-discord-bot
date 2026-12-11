@@ -19,6 +19,9 @@ rules, and sync status.
   embeds.
 - **Admin dashboard** — an Overview page with live system status, plus
   CRUD screens for albums, images, delivery rules, and a sync activity feed.
+- **A site for looking at it all** — a phone-first feed of daily picks and an
+  album browser, with accounts for your friends
+  ([sendmemes-web](https://github.com/AaronCheng1996/sendmemes-web)).
 - **Engagement built in** — reaction-based album ratings, an auto 👍 on every
   post, and a `/album_stats` leaderboard.
 
@@ -515,6 +518,7 @@ Highlights:
 | `POSTGRES_*` / `PG_URL` | PostgreSQL connection (PG_URL takes precedence) |
 | `ADMIN_API_KEY` | Required for every `/v1/admin/*` request and for the UI sign-in |
 | `VIEWER_API_KEY` | Read-only key for sendmemes-web (`/v1/viewer/*`); unset disables it |
+| `WEB_NSFW_FOLDERS`, `WEB_CACHE_THUMB_MB`, `WEB_CACHE_MEDIA_MB` | sendmemes-web's settings (see [Viewing site](#viewing-site)) |
 | `HTTP_WRITE_TIMEOUT` | Longest a single response may take to write (default `10m`); sendmemes-web streams videos through the bot |
 | `DISCORD_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` | Discord bot identity |
 | `DISCORD_CHANNEL_ID`, `DISCORD_SEND_INTERVAL`, `DISCORD_SEND_HISTORY_SIZE` | Seed the default **scheduled** delivery rule (once, when `delivery_rules` is empty) |
@@ -545,8 +549,9 @@ docker compose up -d --build
 docker compose logs -f app
 ```
 
-The bot's API is at `http://localhost:8080` and the dashboard at
-`http://localhost:8081` (sign in with `ADMIN_API_KEY`); `*.lvh.me` publicly
+The bot's API is at `http://localhost:8080`, the dashboard at
+`http://localhost:8081` (sign in with `ADMIN_API_KEY`) and the viewing site at
+`http://localhost:8082` (see [Viewing site](#viewing-site)); `*.lvh.me` publicly
 resolves to `127.0.0.1`, so Nginx's `http://app.lvh.me` route also works
 with no `/etc/hosts` changes.
 
@@ -596,6 +601,23 @@ npm run dev   # http://localhost:5173 by default
 Sign in with the `ADMIN_API_KEY` you set in `.env`. The key is held only in
 the browser's `sessionStorage`.
 
+## Viewing site
+
+[sendmemes-web](https://github.com/AaronCheng1996/sendmemes-web), in the `web/`
+submodule, is where the collection is looked at rather than managed: a feed of
+daily picks to swipe through, and the albums. It keeps its own cache, so a file
+is fetched from pCloud once, and its own accounts, so friends can be let in. To
+turn it on:
+
+1. Set `VIEWER_API_KEY` in `.env` to any long random string.
+2. `docker compose up -d --build`, then open the `/join#...` path from
+   `docker compose logs web` on `http://localhost:8082` to create the admin
+   account. Friends are invited from its Settings page.
+
+An album with `nsfw` on in its Config, or inside one of `WEB_NSFW_FOLDERS`,
+is visible only to accounts you allow. Before putting the site on the internet,
+see [web/README.md](https://github.com/AaronCheng1996/sendmemes-web#running-it-for-real).
+
 ## Development workflow
 
 | Task | Command |
@@ -628,6 +650,7 @@ migrations              # incremental SQL migrations
 pkg/{httpserver,logger,postgres,schedulespec}
 sample                  # default fallback image (embedded)
 ui                      # Vue 3 admin dashboard (git submodule)
+web                     # the viewing site (git submodule)
 ```
 
 ## Roadmap / known follow-ups
