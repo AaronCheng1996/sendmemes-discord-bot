@@ -469,6 +469,31 @@ container's IP:
 { "items": [...], "total": 0, "offset": 0, "limit": 50 }
 ```
 
+### Viewer API (`/v1/viewer/*`)
+
+What [sendmemes-web](https://github.com/AaronCheng1996/sendmemes-web), the site
+for browsing the collection, reads the library through. It is gated by
+`VIEWER_API_KEY`, a third credential next to the admin and ingest keys and
+read-only by construction: the routes behind it list albums and media and like
+an album, and nothing else. No send config, folder id or public link leaves the
+server; the one exception is `nsfw`, which the site needs to keep those albums
+apart.
+
+Files are streamed **through the bot**, because pCloud's download links are
+bound to the IP that requested them. Media URLs carry their own HMAC signature
+and expiry; rotating `VIEWER_API_KEY` revokes them all. Byte ranges are
+forwarded, which is what lets a video seek. See
+[docs/viewer-api.md](docs/viewer-api.md).
+
+| Route | Purpose |
+|---|---|
+| `GET /v1/viewer/albums` | Album cards, each with its `nsfw` flag: `sort` = `recent`/`popular`/`name`/`size`, `q`, `ids`, `offset`, `limit` |
+| `GET /v1/viewer/albums/random` | `{ "id": n }` of a random album |
+| `GET /v1/viewer/albums/:id` | One album with all of its media, cover first, then natural filename order |
+| `POST /v1/viewer/albums/:id/like` | +1 `positive_rating` |
+| `GET /v1/viewer/feed?limit=` | Random files from across the library |
+| `GET /v1/viewer/media/:id/:variant` | The signed media proxy (no key header; URLs come from the routes above) |
+
 ### Other endpoints
 
 - `GET /healthz` — liveness probe
@@ -489,6 +514,8 @@ Highlights:
 | `HTTP_PORT`, `HTTP_PUBLIC_URL` | HTTP server bind/port and external base URL used in resolved preview URLs |
 | `POSTGRES_*` / `PG_URL` | PostgreSQL connection (PG_URL takes precedence) |
 | `ADMIN_API_KEY` | Required for every `/v1/admin/*` request and for the UI sign-in |
+| `VIEWER_API_KEY` | Read-only key for sendmemes-web (`/v1/viewer/*`); unset disables it |
+| `HTTP_WRITE_TIMEOUT` | Longest a single response may take to write (default `10m`); sendmemes-web streams videos through the bot |
 | `DISCORD_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` | Discord bot identity |
 | `DISCORD_CHANNEL_ID`, `DISCORD_SEND_INTERVAL`, `DISCORD_SEND_HISTORY_SIZE` | Seed the default **scheduled** delivery rule (once, when `delivery_rules` is empty) |
 | `DISCORD_NOTIFY_CHANNEL_ID` | Seeds default **new_album** + **new_files** rules (once, when `delivery_rules` is empty; empty = no notify rules) |

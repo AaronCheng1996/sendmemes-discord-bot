@@ -137,6 +137,9 @@ func (r *AlbumsRepo) applyAlbumAdminFilters(b sq.SelectBuilder, q repo.AlbumAdmi
 	if !q.IncludeMissing {
 		b = b.Where("missing_since IS NULL")
 	}
+	if len(q.IDs) > 0 {
+		b = b.Where(sq.Eq{"id": q.IDs})
+	}
 	raw := strings.TrimSpace(q.FilterQ)
 	col := strings.ToLower(strings.TrimSpace(q.FilterCol))
 	if raw == "" || col == "" {

@@ -24,6 +24,7 @@ import (
 	rulesuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/rules"
 	syncuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/sync"
 	taskrunsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/taskruns"
+	vieweruc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/viewer"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/httpserver"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/logger"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/postgres"
@@ -84,11 +85,17 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	}
 	discordBot.Start()
 	jobsManager := jobsuc.New()
+	viewerUseCase := vieweruc.New(albumsRepo, imagesRepo, imagesUseCase, mediaSource,
+		vieweruc.NewSigner(cfg.Viewer.APIKey, vieweruc.DefaultMediaURLWindow))
 	adminUseCase := adminuc.New(albumsRepo, imagesRepo, imagesUseCase, rulesUseCase, appSettingsUseCase, adminAuditRepo, syncEventsRepo, taskRunsUseCase, systemRepo, discordBot, jobsManager, defaultSendMode)
 
 	// HTTP Server (REST API)
-	httpServer := httpserver.New(l, httpserver.Port(cfg.HTTP.Port), httpserver.Prefork(cfg.HTTP.UsePreforkMode))
-	restapi.NewRouter(httpServer.App, cfg, adminUseCase, taskRunsUseCase, appSettingsUseCase, l)
+	httpServer := httpserver.New(l,
+		httpserver.Port(cfg.HTTP.Port),
+		httpserver.Prefork(cfg.HTTP.UsePreforkMode),
+		httpserver.WriteTimeout(cfg.HTTP.WriteTimeout),
+	)
+	restapi.NewRouter(httpServer.App, cfg, adminUseCase, viewerUseCase, taskRunsUseCase, appSettingsUseCase, l)
 	httpServer.Start()
 
 	// Waiting signal

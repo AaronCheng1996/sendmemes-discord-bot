@@ -16,11 +16,14 @@ import (
 )
 
 // NewRouter -.
-func NewRouter(app *fiber.App, cfg *config.Config, a usecase.Admin, runs usecase.TaskRuns, settings usecase.AppSettings, l logger.Interface) {
+func NewRouter(
+	app *fiber.App, cfg *config.Config, a usecase.Admin, viewer usecase.Viewer,
+	runs usecase.TaskRuns, settings usecase.AppSettings, l logger.Interface,
+) {
 	// Options
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: "*",
-		AllowHeaders: "Origin, Content-Type, Accept, X-Admin-Key, X-Ingest-Key, Authorization",
+		AllowHeaders: "Origin, Content-Type, Accept, Range, X-Admin-Key, X-Ingest-Key, X-Viewer-Key, Authorization",
 		AllowMethods: "GET, POST, PUT, PATCH, DELETE, OPTIONS",
 	}))
 	app.Use(middleware.Logger(l))
@@ -50,6 +53,14 @@ func NewRouter(app *fiber.App, cfg *config.Config, a usecase.Admin, runs usecase
 	{
 		adminGroup := apiV1Group.Group("/admin", middleware.AdminAPIKey(cfg.Admin.APIKey))
 		v1.NewAdminRoutes(adminGroup, a, l)
+
+		// The viewer must be registered before the ingest group below. That
+		// group's key check is mounted on the bare /v1 prefix, and Fiber runs a
+		// prefix middleware for every route registered after it — so a viewer
+		// route added later would demand the ingest key too.
+		viewerGroup := apiV1Group.Group("/viewer")
+		v1.NewViewerMediaRoute(viewerGroup, viewer, l) // signed URLs, no key
+		v1.NewViewerRoutes(viewerGroup.Group("", middleware.ViewerAPIKey(cfg.Viewer.APIKey)), viewer, l)
 
 		// Separate credential, and nothing but the run log behind it. Resolved
 		// per request so rotating it from the dashboard needs no restart.

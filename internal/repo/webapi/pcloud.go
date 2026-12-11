@@ -132,6 +132,17 @@ type PCloudClient struct {
 	// embeds when the same image is sent multiple times within the TTL window.
 	fileLinkMu    sync.RWMutex
 	fileLinkCache map[int64]fileLinkCacheEntry
+
+	// thumbLinkCache memoizes getthumblink responses by file_id, for the same
+	// reason and with the same TTL as fileLinkCache: a viewer scrolling a grid
+	// asks for the same thumbnails again on every visit.
+	thumbLinkMu    sync.RWMutex
+	thumbLinkCache map[int64]fileLinkCacheEntry
+
+	// streamClient fetches file bytes for the viewer's media proxy. It has no
+	// overall timeout, unlike httpClient: a 200 MB video streamed to a phone
+	// legitimately takes minutes, and httpClient's 30s would cut it mid-play.
+	streamClient *http.Client
 }
 
 // NewPCloudClient creates a new pCloud API client.
@@ -144,13 +155,15 @@ type PCloudClient struct {
 // rootFolderIDs are the pCloud folder IDs ListMedia walks.
 func NewPCloudClient(accessToken, tokenType, username, password, apiEndpoint string, rootFolderIDs []int64) *PCloudClient {
 	c := &PCloudClient{
-		username:      username,
-		password:      password,
-		apiEndpoint:   strings.TrimSuffix(apiEndpoint, "/"),
-		rootFolderIDs: rootFolderIDs,
-		httpClient:    &http.Client{Timeout: 30 * time.Second},
-		sem:           make(chan struct{}, pcloudMaxConcurrent),
-		fileLinkCache: make(map[int64]fileLinkCacheEntry),
+		username:       username,
+		password:       password,
+		apiEndpoint:    strings.TrimSuffix(apiEndpoint, "/"),
+		rootFolderIDs:  rootFolderIDs,
+		httpClient:     &http.Client{Timeout: 30 * time.Second},
+		sem:            make(chan struct{}, pcloudMaxConcurrent),
+		fileLinkCache:  make(map[int64]fileLinkCacheEntry),
+		thumbLinkCache: make(map[int64]fileLinkCacheEntry),
+		streamClient:   newStreamClient(),
 	}
 	if accessToken != "" {
 		c.token = accessToken

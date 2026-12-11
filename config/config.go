@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -16,6 +17,7 @@ type (
 		PG      PG
 		Admin   Admin
 		Ingest  Ingest
+		Viewer  Viewer
 		Discord Discord
 		PCloud  PCloud
 		Media   Media
@@ -33,6 +35,11 @@ type (
 		Port           string `env:"HTTP_PORT,required"`
 		UsePreforkMode bool   `env:"HTTP_USE_PREFORK_MODE" envDefault:"false"`
 		PublicURL      string `env:"HTTP_PUBLIC_URL" envDefault:"http://localhost:8080"` // base URL for Discord embed image resolution
+		// WriteTimeout bounds how long one response may take to write out. The
+		// viewer streams videos through this server, and a phone on a slow
+		// link legitimately takes minutes over one — the old fixed 5s cut
+		// every such stream off mid-play.
+		WriteTimeout time.Duration `env:"HTTP_WRITE_TIMEOUT" envDefault:"10m"`
 	}
 
 	// Log -.
@@ -103,6 +110,13 @@ type (
 	// Unset leaves the /v1/runs routes rejecting everything.
 	Ingest struct {
 		APIKey string `env:"INGEST_API_KEY"`
+	}
+
+	// Viewer controls the read-only API sendmemes-web browses through (/v1/viewer/*). Unset
+	// leaves every viewer route rejecting requests, the same way an unset
+	// admin key does.
+	Viewer struct {
+		APIKey string `env:"VIEWER_API_KEY"`
 	}
 
 	// PCloud holds credentials and settings for the pCloud integration.

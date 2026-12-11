@@ -11,6 +11,9 @@ type AlbumAdminListQuery struct {
 	// are hidden by default so a reorganized media library does not leave the
 	// dashboard full of rows nothing can be sent from.
 	IncludeMissing bool
+	// IDs restricts the listing to these album ids when non-empty. The viewer
+	// uses it to load a device's favorites in one request.
+	IDs []int
 }
 
 // TaskRunListQuery narrows a task-run listing. The zero value returns every

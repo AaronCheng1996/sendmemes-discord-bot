@@ -313,6 +313,22 @@ func (r *ImagesRepo) GetRandomByAlbum(ctx context.Context, albumID, limit, exclu
 	return r.queryImages(ctx, "ImagesRepo - GetRandomByAlbum", sql, args)
 }
 
+// ListRandom returns up to limit random live files across the library, videos
+// included, skipping albums whose folder is missing. ORDER BY RANDOM() scans
+// the table, which is fine at a personal library's size; a TABLESAMPLE is the
+// upgrade if it ever is not.
+func (r *ImagesRepo) ListRandom(ctx context.Context, limit int) ([]entity.Image, error) {
+	sql, args, err := imageSelectBuilder(r).
+		Where("a.missing_since IS NULL").
+		OrderBy("RANDOM()").
+		Limit(uint64(limit)).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("ImagesRepo - ListRandom - r.Builder: %w", err)
+	}
+	return r.queryImages(ctx, "ImagesRepo - ListRandom", sql, args)
+}
+
 // GetAllByAlbum returns all media in the given album ordered by id, videos
 // included (see GetRandomByAlbum).
 // Pass excludeID > 0 to exclude a specific row (e.g. the cover) from the result.

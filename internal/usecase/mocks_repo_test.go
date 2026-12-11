@@ -545,6 +545,21 @@ func (mr *MockImagesRepoMockRecorder) ListByAlbumAndNames(ctx, albumID, names an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByAlbumAndNames", reflect.TypeOf((*MockImagesRepo)(nil).ListByAlbumAndNames), ctx, albumID, names)
 }
 
+// ListRandom mocks base method.
+func (m *MockImagesRepo) ListRandom(ctx context.Context, limit int) ([]entity.Image, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRandom", ctx, limit)
+	ret0, _ := ret[0].([]entity.Image)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRandom indicates an expected call of ListRandom.
+func (mr *MockImagesRepoMockRecorder) ListRandom(ctx, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRandom", reflect.TypeOf((*MockImagesRepo)(nil).ListRandom), ctx, limit)
+}
+
 // SetPublicLink mocks base method.
 func (m *MockImagesRepo) SetPublicLink(ctx context.Context, id int, link string) error {
 	m.ctrl.T.Helper()
@@ -1128,6 +1143,21 @@ func (m *MockMediaSource) ListMedia(ctx context.Context) ([]repo.MediaEntry, err
 func (mr *MockMediaSourceMockRecorder) ListMedia(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListMedia", reflect.TypeOf((*MockMediaSource)(nil).ListMedia), ctx)
+}
+
+// OpenMedia mocks base method.
+func (m_2 *MockMediaSource) OpenMedia(ctx context.Context, m entity.Image, variant entity.MediaVariant, byteRange string) (repo.MediaStream, error) {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "OpenMedia", ctx, m, variant, byteRange)
+	ret0, _ := ret[0].(repo.MediaStream)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// OpenMedia indicates an expected call of OpenMedia.
+func (mr *MockMediaSourceMockRecorder) OpenMedia(ctx, m, variant, byteRange any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OpenMedia", reflect.TypeOf((*MockMediaSource)(nil).OpenMedia), ctx, m, variant, byteRange)
 }
 
 // ResolveDownloadURL mocks base method.

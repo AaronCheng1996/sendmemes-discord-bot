@@ -3,6 +3,7 @@ package repo
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
@@ -39,6 +40,24 @@ type AlbumResolution struct {
 	// RenamedFrom holds the album's previous name when the folder was matched
 	// on its id and the row was renamed to follow it. Empty otherwise.
 	RenamedFrom string
+}
+
+// MediaStream is an open media body plus the response metadata a proxy needs
+// to relay it faithfully. The caller owns Body and must close it.
+type MediaStream struct {
+	Body io.ReadCloser
+	// ContentType is the MIME type to serve the bytes as.
+	ContentType string
+	// ContentLength is the byte count Body will yield, or -1 when unknown.
+	ContentLength int64
+	// Partial is true when Body holds only the requested range (an HTTP 206),
+	// in which case ContentRange carries the "bytes a-b/total" header value.
+	Partial      bool
+	ContentRange string
+	// Ranged reports whether the source honors byte ranges for this file at
+	// all, i.e. whether the proxy may advertise Accept-Ranges. A video element
+	// will not seek without it.
+	Ranged bool
 }
 
 type (
@@ -108,6 +127,10 @@ type (
 		// GetAllByAlbum returns all media in albumID ordered by id, videos
 		// included, optionally excluding the row with excludeID (0 = no exclusion).
 		GetAllByAlbum(ctx context.Context, albumID, excludeID int) ([]entity.Image, error)
+		// ListRandom returns up to limit random live files, videos included,
+		// drawn across every album that is not missing — the viewer's shuffle
+		// feed. Each row carries its album name.
+		ListRandom(ctx context.Context, limit int) ([]entity.Image, error)
 		// GetRandomVideoByAlbum returns one random video (kind='video') from albumID.
 		// Returns (zero, false, nil) when the album has no videos.
 		GetRandomVideoByAlbum(ctx context.Context, albumID int) (entity.Image, bool, error)
@@ -224,5 +247,13 @@ type (
 		// the default geometry. Returns "" when shareURL carries no usable
 		// thumbnail, leaving the fallback to the caller.
 		ThumbURL(shareURL string, m entity.Image, size string) string
+		// OpenMedia streams m's bytes for the viewer's media proxy, from the
+		// server's side of the connection — which is the point: pCloud's
+		// download links are bound to the IP that requested them, so a phone
+		// can never fetch one directly. variant Thumb asks for a downscaled
+		// still and gets the original from a source that cannot make one.
+		// byteRange is an HTTP Range header value forwarded to the source;
+		// empty fetches the whole file.
+		OpenMedia(ctx context.Context, m entity.Image, variant entity.MediaVariant, byteRange string) (MediaStream, error)
 	}
 )

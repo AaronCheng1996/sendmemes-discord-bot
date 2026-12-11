@@ -1,0 +1,181 @@
+package restapi
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/AaronCheng1996/sendmemes-discord-bot/config"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/logger"
+	"github.com/gofiber/fiber/v2"
+	"github.com/stretchr/testify/require"
+)
+
+// fakeViewer accepts exactly one signature and serves one file.
+type fakeViewer struct{}
+
+func (fakeViewer) ListAlbums(context.Context, entity.ViewerAlbumQuery, int, int) ([]entity.ViewerAlbum, int, error) {
+	return []entity.ViewerAlbum{
+		{Album: entity.Album{ID: 1, Name: "A"}, CoverImageID: 9},
+		{Album: entity.Album{ID: 2, Name: "B", SendConfigJSON: `{"nsfw": true, "caption": "x"}`}},
+		{Album: entity.Album{ID: 3, Name: "C", SendConfigJSON: `{"nsfw": "broken"}`}},
+	}, 3, nil
+}
+
+func (fakeViewer) GetAlbum(context.Context, int) (entity.ViewerAlbum, []entity.Image, error) {
+	return entity.ViewerAlbum{}, nil, entity.ErrViewerNotFound
+}
+
+func (fakeViewer) RandomAlbum(context.Context) (entity.Album, error) { return entity.Album{ID: 1}, nil }
+
+func (fakeViewer) Feed(context.Context, int) ([]entity.Image, error) { return nil, nil }
+
+func (fakeViewer) LikeAlbum(context.Context, int) error { return nil }
+
+func (fakeViewer) SignMedia(int, entity.MediaVariant) (int64, string) { return 99, "good" }
+
+func (fakeViewer) VerifyMedia(_ int, _ entity.MediaVariant, exp int64, sig string) bool {
+	return exp == 99 && sig == "good"
+}
+
+func (fakeViewer) OpenMedia(_ context.Context, _ int, _ entity.MediaVariant, byteRange string) (repo.MediaStream, error) {
+	if byteRange != "" {
+		return repo.MediaStream{
+			Body: io.NopCloser(strings.NewReader("12")), ContentType: "video/mp4",
+			ContentLength: 2, Partial: true, ContentRange: "bytes 0-1/10", Ranged: true,
+		}, nil
+	}
+	return repo.MediaStream{Body: io.NopCloser(strings.NewReader("bytes")), ContentType: "image/png", ContentLength: 5}, nil
+}
+
+// fakeSettings supplies the ingest key NewRouter resolves per request.
+type fakeSettings struct{ usecase.AppSettings }
+
+func (fakeSettings) GetIngestAPIKey(context.Context) (string, error) { return "ingest-key", nil }
+
+func viewerTestApp(t *testing.T) *fiber.App {
+	t.Helper()
+	app := fiber.New()
+	cfg := &config.Config{}
+	cfg.Admin.APIKey = "admin-key"
+	cfg.Viewer.APIKey = "viewer-key"
+	cfg.Metrics.Enabled = false
+	NewRouter(app, cfg, nil, fakeViewer{}, nil, fakeSettings{}, logger.New("error"))
+	return app
+}
+
+// result is what a test needs from a response, read and closed up front.
+type result struct {
+	status int
+	header http.Header
+	body   string
+}
+
+func do(t *testing.T, app *fiber.App, req *http.Request) result {
+	t.Helper()
+
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	return result{status: resp.StatusCode, header: resp.Header, body: string(body)}
+}
+
+// The ingest key check is mounted on the bare /v1 prefix, so a viewer route
+// registered after it would demand the ingest key. The viewer key alone must
+// be enough, and nothing else may stand in for it.
+func TestViewerRoutesNeedOnlyTheViewerKey(t *testing.T) {
+	t.Parallel()
+	app := viewerTestApp(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/viewer/albums", http.NoBody)
+	req.Header.Set("X-Viewer-Key", "viewer-key")
+	res := do(t, app, req)
+	require.Equal(t, http.StatusOK, res.status, res.body)
+	require.Contains(t, res.body, `"cover_url":"/v1/viewer/media/9/thumb?exp=99`) // JSON escapes the &
+
+	for _, key := range []string{"", "admin-key", "ingest-key"} {
+		req := httptest.NewRequest(http.MethodGet, "/v1/viewer/albums", http.NoBody)
+		req.Header.Set("X-Viewer-Key", key)
+		require.Equal(t, http.StatusUnauthorized, do(t, app, req).status, "key %q", key)
+	}
+}
+
+// Every album says whether it is NSFW, and one whose config cannot be read
+// says yes. Nothing else of the send config gets out.
+func TestViewerAlbumsCarryNSFW(t *testing.T) {
+	t.Parallel()
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/viewer/albums", http.NoBody)
+	req.Header.Set("X-Viewer-Key", "viewer-key")
+	res := do(t, viewerTestApp(t), req)
+
+	var page struct {
+		Items []struct {
+			ID   int   `json:"id"`
+			NSFW *bool `json:"nsfw"`
+		} `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(res.body), &page))
+
+	got := map[int]bool{}
+	for _, a := range page.Items {
+		require.NotNil(t, a.NSFW, "album %d", a.ID)
+		got[a.ID] = *a.NSFW
+	}
+	require.Equal(t, map[int]bool{1: false, 2: true, 3: true}, got)
+	require.NotContains(t, res.body, "caption")
+}
+
+// Media URLs authorize themselves; no header is involved.
+func TestViewerMediaIsSignedNotKeyed(t *testing.T) {
+	t.Parallel()
+	app := viewerTestApp(t)
+
+	get := func(url string) result {
+		return do(t, app, httptest.NewRequest(http.MethodGet, url, http.NoBody))
+	}
+
+	res := get("/v1/viewer/media/9/thumb?exp=99&sig=good")
+	require.Equal(t, http.StatusOK, res.status)
+	require.Equal(t, "bytes", res.body)
+	require.Equal(t, "image/png", res.header.Get("Content-Type"))
+	require.Empty(t, res.header.Get("Accept-Ranges"))
+
+	require.Equal(t, http.StatusForbidden, get("/v1/viewer/media/9/thumb?exp=99&sig=bad").status)
+	require.Equal(t, http.StatusForbidden, get("/v1/viewer/media/9/thumb?exp=soon&sig=good").status)
+	require.Equal(t, http.StatusNotFound, get("/v1/viewer/media/9/huge?exp=99&sig=good").status)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/viewer/media/9/original?exp=99&sig=good", http.NoBody)
+	req.Header.Set("Range", "bytes=0-1")
+	res = do(t, app, req)
+	require.Equal(t, http.StatusPartialContent, res.status)
+	require.Equal(t, "12", res.body)
+	require.Equal(t, "bytes 0-1/10", res.header.Get("Content-Range"))
+	require.Equal(t, "bytes", res.header.Get("Accept-Ranges"))
+}
+
+// The admin and ingest groups must be unaffected by the viewer's arrival.
+func TestOtherGroupsStillGuarded(t *testing.T) {
+	t.Parallel()
+	app := viewerTestApp(t)
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/runs", http.NoBody)
+	req.Header.Set("X-Viewer-Key", "viewer-key")
+	require.Equal(t, http.StatusUnauthorized, do(t, app, req).status)
+
+	req = httptest.NewRequest(http.MethodGet, "/v1/admin/albums", http.NoBody)
+	req.Header.Set("X-Viewer-Key", "viewer-key")
+	require.Equal(t, http.StatusUnauthorized, do(t, app, req).status)
+}

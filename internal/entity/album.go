@@ -80,6 +80,14 @@ func ParseAlbumSendConfig(raw string) (AlbumSendConfig, error) {
 	return cfg, nil
 }
 
+// IsNSFW reports whether the album is marked NSFW in its send config. A config
+// that cannot be read counts as marked: the answer decides who may see the
+// album, so the mistake to avoid is showing it.
+func (a *Album) IsNSFW() bool {
+	cfg, err := ParseAlbumSendConfig(a.SendConfigJSON)
+	return err != nil || cfg.NSFW
+}
+
 // Album represents a named collection of images (derived from folder name).
 type Album struct {
 	ID   int    `json:"id"`

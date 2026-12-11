@@ -169,6 +169,33 @@ type (
 		Finish(ctx context.Context, id int64, status, summary string, detail map[string]any, runErr error) error
 	}
 
+	// Viewer is the read-only surface behind sendmemes-web (/v1/viewer).
+	// It exposes no delivery configuration and can change nothing but an
+	// album's like count, so its credential is safe to hand to a public site.
+	Viewer interface {
+		// ListAlbums returns a page of browsable albums plus the total matching
+		// q. Albums whose folder went missing are never listed.
+		ListAlbums(ctx context.Context, q entity.ViewerAlbumQuery, offset, limit int) ([]entity.ViewerAlbum, int, error)
+		// GetAlbum returns one album and its live media in reading order:
+		// cover first, then natural filename order, videos included.
+		GetAlbum(ctx context.Context, id int) (entity.ViewerAlbum, []entity.Image, error)
+		// RandomAlbum picks one browsable album at random.
+		RandomAlbum(ctx context.Context) (entity.Album, error)
+		// Feed returns up to limit random files from across the library.
+		Feed(ctx context.Context, limit int) ([]entity.Image, error)
+		// LikeAlbum adds one to the album's positive_rating, the counter a
+		// Discord reaction on a scheduled post also bumps.
+		LikeAlbum(ctx context.Context, id int) error
+		// SignMedia returns the expiry and signature authorizing one media URL.
+		// <img> and <video> cannot send a header, so the URL itself carries
+		// the credential, scoped to one file and one variant.
+		SignMedia(imageID int, variant entity.MediaVariant) (exp int64, sig string)
+		// VerifyMedia checks what SignMedia produced, expiry included.
+		VerifyMedia(imageID int, variant entity.MediaVariant, exp int64, sig string) bool
+		// OpenMedia streams one live file through this server.
+		OpenMedia(ctx context.Context, imageID int, variant entity.MediaVariant, byteRange string) (repo.MediaStream, error)
+	}
+
 	Admin interface {
 		// ListAlbums returns paginated albums with embedded preview_url already resolved
 		// (cover image when present, otherwise the lowest-id image in the album).

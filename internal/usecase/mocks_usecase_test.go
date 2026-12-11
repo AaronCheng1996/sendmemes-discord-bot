@@ -935,6 +935,150 @@ func (mr *MockTaskRunsMockRecorder) Started(ctx, source, task any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Started", reflect.TypeOf((*MockTaskRuns)(nil).Started), ctx, source, task)
 }
 
+// MockViewer is a mock of Viewer interface.
+type MockViewer struct {
+	ctrl     *gomock.Controller
+	recorder *MockViewerMockRecorder
+	isgomock struct{}
+}
+
+// MockViewerMockRecorder is the mock recorder for MockViewer.
+type MockViewerMockRecorder struct {
+	mock *MockViewer
+}
+
+// NewMockViewer creates a new mock instance.
+func NewMockViewer(ctrl *gomock.Controller) *MockViewer {
+	mock := &MockViewer{ctrl: ctrl}
+	mock.recorder = &MockViewerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockViewer) EXPECT() *MockViewerMockRecorder {
+	return m.recorder
+}
+
+// Feed mocks base method.
+func (m *MockViewer) Feed(ctx context.Context, limit int) ([]entity.Image, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Feed", ctx, limit)
+	ret0, _ := ret[0].([]entity.Image)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Feed indicates an expected call of Feed.
+func (mr *MockViewerMockRecorder) Feed(ctx, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Feed", reflect.TypeOf((*MockViewer)(nil).Feed), ctx, limit)
+}
+
+// GetAlbum mocks base method.
+func (m *MockViewer) GetAlbum(ctx context.Context, id int) (entity.ViewerAlbum, []entity.Image, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAlbum", ctx, id)
+	ret0, _ := ret[0].(entity.ViewerAlbum)
+	ret1, _ := ret[1].([]entity.Image)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetAlbum indicates an expected call of GetAlbum.
+func (mr *MockViewerMockRecorder) GetAlbum(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAlbum", reflect.TypeOf((*MockViewer)(nil).GetAlbum), ctx, id)
+}
+
+// LikeAlbum mocks base method.
+func (m *MockViewer) LikeAlbum(ctx context.Context, id int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LikeAlbum", ctx, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LikeAlbum indicates an expected call of LikeAlbum.
+func (mr *MockViewerMockRecorder) LikeAlbum(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LikeAlbum", reflect.TypeOf((*MockViewer)(nil).LikeAlbum), ctx, id)
+}
+
+// ListAlbums mocks base method.
+func (m *MockViewer) ListAlbums(ctx context.Context, q entity.ViewerAlbumQuery, offset, limit int) ([]entity.ViewerAlbum, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAlbums", ctx, q, offset, limit)
+	ret0, _ := ret[0].([]entity.ViewerAlbum)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// ListAlbums indicates an expected call of ListAlbums.
+func (mr *MockViewerMockRecorder) ListAlbums(ctx, q, offset, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAlbums", reflect.TypeOf((*MockViewer)(nil).ListAlbums), ctx, q, offset, limit)
+}
+
+// OpenMedia mocks base method.
+func (m *MockViewer) OpenMedia(ctx context.Context, imageID int, variant entity.MediaVariant, byteRange string) (repo.MediaStream, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OpenMedia", ctx, imageID, variant, byteRange)
+	ret0, _ := ret[0].(repo.MediaStream)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// OpenMedia indicates an expected call of OpenMedia.
+func (mr *MockViewerMockRecorder) OpenMedia(ctx, imageID, variant, byteRange any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OpenMedia", reflect.TypeOf((*MockViewer)(nil).OpenMedia), ctx, imageID, variant, byteRange)
+}
+
+// RandomAlbum mocks base method.
+func (m *MockViewer) RandomAlbum(ctx context.Context) (entity.Album, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RandomAlbum", ctx)
+	ret0, _ := ret[0].(entity.Album)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RandomAlbum indicates an expected call of RandomAlbum.
+func (mr *MockViewerMockRecorder) RandomAlbum(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RandomAlbum", reflect.TypeOf((*MockViewer)(nil).RandomAlbum), ctx)
+}
+
+// SignMedia mocks base method.
+func (m *MockViewer) SignMedia(imageID int, variant entity.MediaVariant) (int64, string) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SignMedia", imageID, variant)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(string)
+	return ret0, ret1
+}
+
+// SignMedia indicates an expected call of SignMedia.
+func (mr *MockViewerMockRecorder) SignMedia(imageID, variant any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SignMedia", reflect.TypeOf((*MockViewer)(nil).SignMedia), imageID, variant)
+}
+
+// VerifyMedia mocks base method.
+func (m *MockViewer) VerifyMedia(imageID int, variant entity.MediaVariant, exp int64, sig string) bool {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "VerifyMedia", imageID, variant, exp, sig)
+	ret0, _ := ret[0].(bool)
+	return ret0
+}
+
+// VerifyMedia indicates an expected call of VerifyMedia.
+func (mr *MockViewerMockRecorder) VerifyMedia(imageID, variant, exp, sig any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VerifyMedia", reflect.TypeOf((*MockViewer)(nil).VerifyMedia), imageID, variant, exp, sig)
+}
+
 // MockAdmin is a mock of Admin interface.
 type MockAdmin struct {
 	ctrl     *gomock.Controller

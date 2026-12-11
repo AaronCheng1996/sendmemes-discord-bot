@@ -13,6 +13,13 @@ func AdminAPIKey(apiKey string) func(c *fiber.Ctx) error {
 	return APIKey(apiKey, "X-Admin-Key", "admin api key")
 }
 
+// ViewerAPIKey validates sendmemes-web's read-only key. It is a third
+// credential, separate from the admin key, because it is meant to live on a
+// phone: losing it should expose the library for reading, nothing more.
+func ViewerAPIKey(apiKey string) func(c *fiber.Ctx) error {
+	return APIKey(apiKey, "X-Viewer-Key", "viewer api key")
+}
+
 // IngestAPIKey validates the ingest key, resolved per request so a rotation
 // from the dashboard takes effect immediately instead of at the next restart.
 // It is deliberately a separate credential from the admin key: an ingest client

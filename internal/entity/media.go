@@ -32,6 +32,33 @@ var MediaExtensions = map[string]string{
 	".avi":  MediaKindVideo,
 }
 
+// mediaContentTypes maps each recognized extension to the MIME type the
+// viewer's media proxy serves it as. It is spelled out rather than taken from
+// the mime package because the release image is built FROM scratch, where
+// there is no /etc/mime.types and Go's built-in table has no video types.
+var mediaContentTypes = map[string]string{
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".png":  "image/png",
+	".gif":  "image/gif",
+	".webp": "image/webp",
+	".mp4":  "video/mp4",
+	".webm": "video/webm",
+	".mov":  "video/quicktime",
+	".m4v":  "video/x-m4v",
+	".mkv":  "video/x-matroska",
+	".avi":  "video/x-msvideo",
+}
+
+// ContentTypeOf returns the MIME type for name's extension, or
+// application/octet-stream for one that is not a recognized media extension.
+func ContentTypeOf(name string) string {
+	if ct, ok := mediaContentTypes[strings.ToLower(filepath.Ext(name))]; ok {
+		return ct
+	}
+	return "application/octet-stream"
+}
+
 // KindOfExtension returns the media kind for name's file extension and
 // whether the extension is recognized as media.
 func KindOfExtension(name string) (string, bool) {
