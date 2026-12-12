@@ -93,7 +93,16 @@ func (l *Logger) log(level zerolog.Level, message string, args ...interface{}) {
 func (l *Logger) msg(level zerolog.Level, message interface{}, args ...interface{}) {
 	switch msg := message.(type) {
 	case error:
-		l.log(level, msg.Error(), args...)
+		// Call sites pass the error first and where it happened second:
+		// l.Error(err, "restapi - v1 - createRule"). The error text is not a
+		// format string, so treat the rest as a prefix rather than Msgf
+		// arguments, which printed %!(EXTRA ...) and mangled any % in the text.
+		text := msg.Error()
+		if len(args) > 0 {
+			text = fmt.Sprint(args...) + ": " + text
+		}
+
+		l.logger.WithLevel(level).Msg(text)
 	case string:
 		l.log(level, msg, args...)
 	default:

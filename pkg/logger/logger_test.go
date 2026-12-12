@@ -12,7 +12,10 @@ import (
 	"github.com/rs/zerolog"
 )
 
-var errTest = errors.New("test error")
+var (
+	errTest    = errors.New("test error")
+	errPercent = errors.New("rating must be 0-100%")
+)
 
 // newBufferedLogger. Helper to replace underlying zerolog writer with a buffer and capture logs.
 func newBufferedLogger(level string) (*Logger, *bytes.Buffer) {
@@ -195,5 +198,26 @@ func TestFatal_ExitsAndLogs(t *testing.T) {
 		if status := exitErr.ExitCode(); status != 1 {
 			t.Fatalf("expected exit code 1, got %d; output: %s", status, string(out))
 		}
+	}
+}
+
+// TestErrorWithContextPrefixesIt covers the l.Error(err, "where") call shape
+// used across the controllers: the second argument names the place and must
+// not be fed to Msgf as an extra argument, nor may a % in the error text be
+// read as a verb.
+func TestErrorWithContextPrefixesIt(t *testing.T) {
+	t.Parallel()
+
+	l, buf := newBufferedLogger("info")
+
+	l.Error(errPercent, "restapi - v1 - updateAlbum")
+
+	out := buf.String()
+	if strings.Contains(out, "%!") {
+		t.Fatalf("log line has a formatting artifact: %s", out)
+	}
+
+	if !strings.Contains(out, "restapi - v1 - updateAlbum: rating must be 0-100%") {
+		t.Fatalf("log line = %s, want the context then the error", out)
 	}
 }
