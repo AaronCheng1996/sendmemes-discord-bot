@@ -273,6 +273,15 @@ func (c *PCloudClient) doLogin(ctx context.Context) error {
 // If another goroutine already re-logged in while this one was waiting, the
 // cached token is used directly without making another API call.
 func (c *PCloudClient) relogin(ctx context.Context) error {
+	// A token that is still cached was never rejected (a dropped connection
+	// leaves it in place), or another goroutine already replaced it.
+	c.mu.RLock()
+	cached := c.token != ""
+	c.mu.RUnlock()
+
+	if cached {
+		return nil
+	}
 	// OAuth access tokens are permanent (until revoked) and have no
 	// username/password refresh path. Falling back to username/password here
 	// would both be wrong and surface a misleading verification-code error, so
@@ -353,7 +362,18 @@ func retryWithRelogin[T any](
 		if !isTokenErr(err) {
 			return zero, err // non-retriable
 		}
-		c.clearToken() // next attempt re-logs in
+		// Only a rejection says anything about the token; a dropped connection
+		// (EOF) keeps it and simply retries. And only a token that can be
+		// fetched again may be dropped: an OAuth or preset session token with
+		// no username behind it would otherwise be gone until a restart.
+		if isAuthRejection(err) && c.oauth {
+			// A refused OAuth token stays refused; retrying only delays the news.
+			return zero, fmt.Errorf("PCloudClient - %s: OAuth access token rejected (revoked or wrong region); re-authorize the pCloud app for a new PCLOUD_ACCESS_TOKEN: %w: %w", op, repo.ErrSourceAuth, err)
+		}
+
+		if isAuthRejection(err) && c.username != "" {
+			c.clearToken() // next attempt re-logs in
+		}
 	}
 
 	if isAuthRejection(lastErr) {
