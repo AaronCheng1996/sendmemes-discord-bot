@@ -28,10 +28,14 @@ type (
 		// GetRandomAlbumImages picks a random album then returns up to limit images from it.
 		// If the album has a cover, it is always the first element; the rest are random.
 		GetRandomAlbumImages(ctx context.Context, limit int) ([]entity.Image, error)
-		// GetScheduledAlbum picks a random album in filter's scope, avoiding the excludeN most
-		// recently sent albums. When all albums fall within the history window it
-		// resets and picks fully at random. Call MarkAlbumSent after a successful send.
-		GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter) (entity.Album, error)
+		// GetScheduledAlbum draws an album in filter's scope, avoiding the
+		// excludeN most recently sent albums and weighing the rest by selection.
+		// When all albums fall within the history window it resets and draws
+		// from the whole scope. Call MarkAlbumSent after a successful send.
+		GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.Album, error)
+		// PlanScheduledDraw is GetScheduledAlbum without the dice: the albums in
+		// scope, the history window, and every album's chance of being picked.
+		PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.DrawPlan, error)
 		// GetAlbumByID returns the album with the given id.
 		GetAlbumByID(ctx context.Context, id int) (entity.Album, error)
 		// GetAlbumBatch returns up to limit images for album using cover-first rules:

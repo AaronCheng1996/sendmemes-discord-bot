@@ -45,6 +45,43 @@ func TestRulesCreateValidation(t *testing.T) {
 	require.Equal(t, int64(1), out.ID)
 }
 
+func TestRulesSelection(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	scheduled := func(sel entity.AlbumSelection) entity.DeliveryRule {
+		return entity.DeliveryRule{TriggerType: entity.TriggerScheduled, ChannelID: "c1", SendInterval: "6h", Selection: sel}
+	}
+
+	// Omitted or empty means uniform; known values pass through unchanged.
+	for in, want := range map[entity.AlbumSelection]entity.AlbumSelection{
+		"":        entity.SelectionUniform,
+		"uniform": entity.SelectionUniform,
+		"rating":  entity.SelectionRating,
+	} {
+		ctrl := gomock.NewController(t)
+		repo := NewMockDeliveryRulesRepo(ctrl)
+		repo.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, r entity.DeliveryRule) (entity.DeliveryRule, error) {
+				require.Equal(t, want, r.Selection, in)
+
+				return r, nil
+			})
+		out, err := rulesuc.New(repo).Create(ctx, scheduled(in))
+		require.NoError(t, err)
+		require.Equal(t, want, out.Selection)
+	}
+
+	// Anything else is a validation error, on update as well as create, and
+	// never reaches the repo.
+	repo := NewMockDeliveryRulesRepo(gomock.NewController(t))
+	uc := rulesuc.New(repo)
+	_, err := uc.Create(ctx, scheduled("weighted"))
+	require.ErrorContains(t, err, "invalid selection")
+	_, err = uc.Update(ctx, 1, scheduled("RATING"))
+	require.ErrorContains(t, err, "invalid selection")
+}
+
 func TestRulesGetDecoratesScheduledRule(t *testing.T) {
 	t.Parallel()
 

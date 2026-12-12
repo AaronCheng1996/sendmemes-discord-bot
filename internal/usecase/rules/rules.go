@@ -108,6 +108,14 @@ func normalize(rule *entity.DeliveryRule) error {
 	}
 	rule.AlbumFilter = rule.AlbumFilter.Normalized()
 
+	// Same reasoning: an unknown selection is a typo, not a request for uniform.
+	selection, err := entity.ParseAlbumSelection(string(rule.Selection))
+	if err != nil {
+		return err
+	}
+
+	rule.Selection = selection
+
 	if trigger == entity.TriggerScheduled {
 		if _, derr := schedulespec.Parse(rule.SendInterval); derr != nil {
 			return fmt.Errorf("scheduled rule needs a valid send_interval (e.g. 6h or 0 9 * * *): %w", derr)

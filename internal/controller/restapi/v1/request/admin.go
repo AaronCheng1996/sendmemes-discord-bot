@@ -50,6 +50,9 @@ type DeliveryRuleWrite struct {
 	// AlbumFilter narrows the rule to part of the library by folder path. Omit
 	// it, or send an empty object, to cover every album.
 	AlbumFilter entity.AlbumPathFilter `json:"album_filter"`
+	// Selection weighs a scheduled draw: "uniform" (the default when omitted
+	// or empty) or "rating". Anything else is rejected.
+	Selection string `json:"selection"`
 }
 
 // SyncSettingsPut updates the global sync cadence.

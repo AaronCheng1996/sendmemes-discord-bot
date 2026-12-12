@@ -547,31 +547,89 @@ func (r *AlbumsRepo) GetRandom(ctx context.Context, filter entity.AlbumPathFilte
 	return a, nil
 }
 
-// GetRandomExcludeRecent returns a random album not found among the excludeN
-// most-recently-sent albums (ordered by last_sent_at DESC).
-// When all albums have been sent within the history window (no eligible row),
-// it falls back to GetRandom so the scheduler never stalls.
-func (r *AlbumsRepo) GetRandomExcludeRecent(ctx context.Context, excludeN int, filter entity.AlbumPathFilter) (entity.Album, error) {
-	sql, args, err := applyAlbumPathFilter(albumSelectBuilder(r), filter).
+// ListDrawCandidates returns the albums a scheduled draw inside filter could
+// consider: not missing, in scope, each with its rating and live media count.
+// The draw itself — history exclusion, weighting, the dice — happens in
+// entity.DrawPlan, so the rule preview can show the same odds the scheduler
+// uses instead of a second copy of them written in SQL.
+func (r *AlbumsRepo) ListDrawCandidates(ctx context.Context, filter entity.AlbumPathFilter) ([]entity.DrawCandidate, error) {
+	sql, args, err := applyAlbumPathFilter(
+		r.Builder.Select("id", "name", "COALESCE(positive_rating, 0)", albumMediaCountExpr).From("albums"),
+		filter).
 		Where("missing_since IS NULL").
-		Where("id NOT IN (SELECT id FROM albums WHERE last_sent_at IS NOT NULL ORDER BY last_sent_at DESC LIMIT ?)", excludeN).
-		OrderBy("RANDOM()").
-		Limit(1).
+		OrderBy("id ASC").
 		ToSql()
 	if err != nil {
-		return entity.Album{}, fmt.Errorf("AlbumsRepo - GetRandomExcludeRecent - r.Builder: %w", err)
+		return nil, fmt.Errorf("AlbumsRepo - ListDrawCandidates - r.Builder: %w", err)
 	}
 
-	a, err := scanAlbumRow(r.Pool.QueryRow(ctx, sql, args...))
-	if err == nil {
-		return a, nil
+	rows, err := r.Pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("AlbumsRepo - ListDrawCandidates - Query: %w", err)
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return entity.Album{}, fmt.Errorf("AlbumsRepo - GetRandomExcludeRecent - QueryRow: %w", err)
+	defer rows.Close()
+
+	candidates := make([]entity.DrawCandidate, 0)
+
+	for rows.Next() {
+		var c entity.DrawCandidate
+		if err = rows.Scan(&c.AlbumID, &c.AlbumName, &c.PositiveRating, &c.MediaCount); err != nil {
+			return nil, fmt.Errorf("AlbumsRepo - ListDrawCandidates - Scan: %w", err)
+		}
+
+		candidates = append(candidates, c)
 	}
-	// Every album in scope is within the history window — reset by falling back
-	// to a fully random pick, still inside the rule's scope.
-	return r.GetRandom(ctx, filter)
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("AlbumsRepo - ListDrawCandidates - rows.Err: %w", err)
+	}
+
+	return candidates, nil
+}
+
+// ListRecentlySent returns the limit most recently sent albums library-wide,
+// newest first — the anti-repeat window. It is deliberately not narrowed by any
+// rule's filter, and it keeps missing albums: last_sent_at is one global
+// history that every scheduled rule shares. id breaks ties so two albums
+// stamped in the same instant cannot swap in and out of the window.
+func (r *AlbumsRepo) ListRecentlySent(ctx context.Context, limit int) ([]entity.RecentSend, error) {
+	if limit <= 0 {
+		return []entity.RecentSend{}, nil
+	}
+
+	sql, args, err := r.Builder.
+		Select("id", "name", "last_sent_at").
+		From("albums").
+		Where("last_sent_at IS NOT NULL").
+		OrderBy("last_sent_at DESC", "id DESC").
+		Limit(uint64(limit)).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("AlbumsRepo - ListRecentlySent - r.Builder: %w", err)
+	}
+
+	rows, err := r.Pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("AlbumsRepo - ListRecentlySent - Query: %w", err)
+	}
+	defer rows.Close()
+
+	recent := make([]entity.RecentSend, 0, limit)
+
+	for rows.Next() {
+		var s entity.RecentSend
+		if err = rows.Scan(&s.AlbumID, &s.AlbumName, &s.LastSentAt); err != nil {
+			return nil, fmt.Errorf("AlbumsRepo - ListRecentlySent - Scan: %w", err)
+		}
+
+		recent = append(recent, s)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("AlbumsRepo - ListRecentlySent - rows.Err: %w", err)
+	}
+
+	return recent, nil
 }
 
 // TopRated returns up to limit albums ordered by positive_rating DESC (ties

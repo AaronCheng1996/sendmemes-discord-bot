@@ -499,11 +499,10 @@ func (b *Bot) runScheduledRule(ctx context.Context, rule entity.DeliveryRule) {
 		timer := time.NewTimer(time.Until(next))
 		select {
 		case <-timer.C:
+			style := entity.MergeMessageStyle(b.appStyle(context.Background()), rule.Style())
 			_, _ = b.doScheduledSend(
 				sendContext{RuleName: rule.Name, ChannelID: rule.ChannelID},
-				rule.HistorySize,
-				entity.MergeMessageStyle(b.appStyle(context.Background()), rule.Style()),
-				rule.AlbumFilter)
+				rule.HistorySize, &style, rule.AlbumFilter, rule.Selection)
 		case <-ctx.Done():
 			timer.Stop()
 			return
@@ -517,13 +516,21 @@ func (b *Bot) runScheduledRule(ctx context.Context, rule entity.DeliveryRule) {
 // doScheduledSend runs one scheduled push and records it in the durable log, so
 // "how did the 2pm send go" is one row on the System log page rather than a
 // scroll through the process output.
-func (b *Bot) doScheduledSend(sc sendContext, historySize int, style entity.MessageStyle, filter entity.AlbumPathFilter) (entity.ManualScheduleTriggerResult, error) {
+func (b *Bot) doScheduledSend(sc sendContext, historySize int, style *entity.MessageStyle, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.ManualScheduleTriggerResult, error) {
 	ctx := context.Background()
 	started := time.Now().UTC()
 
-	result, detail, err := b.scheduledSend(ctx, sc, historySize, style, filter)
+	if selection == "" {
+		// A manual trigger on a channel no scheduled rule owns has no
+		// selection of its own; the draw treats that as uniform, and so does
+		// the log.
+		selection = entity.SelectionUniform
+	}
+
+	result, detail, err := b.scheduledSend(ctx, sc, historySize, style, filter, selection)
 	detail["history_size"] = historySize
 	detail["album_scope"] = filter.Describe()
+	detail["selection"] = string(selection)
 	detail["channel_id"] = sc.ChannelID
 
 	task := sc.RuleName
@@ -563,11 +570,13 @@ func (b *Bot) doScheduledSend(sc sendContext, historySize int, style entity.Mess
 
 // scheduledSend is doScheduledSend's actual work, returning the detail payload
 // its run row carries alongside the result.
-func (b *Bot) scheduledSend(ctx context.Context, sc sendContext, historySize int, style entity.MessageStyle, filter entity.AlbumPathFilter) (entity.ManualScheduleTriggerResult, map[string]any, error) {
+func (b *Bot) scheduledSend(ctx context.Context, sc sendContext, historySize int, style *entity.MessageStyle, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.ManualScheduleTriggerResult, map[string]any, error) {
 	detail := map[string]any{}
 	channelID := sc.ChannelID
-	b.vlog("scheduled send: selecting album (history=%d albums=%s)", historySize, filter.Describe())
-	album, err := b.imagesUC.GetScheduledAlbum(ctx, historySize, filter)
+
+	b.vlog("scheduled send: selecting album (history=%d albums=%s selection=%s)", historySize, filter.Describe(), selection)
+
+	album, err := b.imagesUC.GetScheduledAlbum(ctx, historySize, filter, selection)
 	if err != nil {
 		b.l.Error(fmt.Errorf("doScheduledSend GetScheduledAlbum: %w", err))
 		return entity.ManualScheduleTriggerResult{}, detail, err
@@ -577,7 +586,7 @@ func (b *Bot) scheduledSend(ctx context.Context, sc sendContext, historySize int
 	detail["send_mode"] = string(album.SendMode)
 
 	b.vlog("scheduled send: album=%q id=%d mode=%s sending to channel %s", album.Name, album.ID, album.SendMode, channelID)
-	msg := b.deliverAlbum(ctx, channelID, album, sc, style)
+	msg := b.deliverAlbum(ctx, channelID, album, sc, *style)
 	result := entity.ManualScheduleTriggerResult{
 		Triggered: msg != nil,
 		AlbumID:   album.ID,

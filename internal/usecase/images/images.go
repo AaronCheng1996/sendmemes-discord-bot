@@ -4,6 +4,7 @@ package images
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"sort"
 	"strings"
 
@@ -130,16 +131,46 @@ func (uc *UseCase) GetRandomFromAlbum(ctx context.Context, albumID, limit int) (
 	return imgs, nil
 }
 
-// GetScheduledAlbum picks a random album with anti-repeat logic (avoiding the
-// excludeN most recently sent albums), restricted to filter's scope so a rule
-// can draw from part of the library. Pass the album's ID to MarkAlbumSent after
-// the message is sent.
-func (uc *UseCase) GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter) (entity.Album, error) {
-	album, err := uc.albums.GetRandomExcludeRecent(ctx, excludeN, filter)
+// GetScheduledAlbum draws the album a scheduled send posts: anti-repeat aware
+// (avoiding the excludeN most recently sent albums), restricted to filter's
+// scope so a rule can draw from part of the library, and weighted by
+// selection. Pass the album's ID to MarkAlbumSent after the message is sent.
+func (uc *UseCase) GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.Album, error) {
+	plan, err := uc.PlanScheduledDraw(ctx, excludeN, filter, selection)
 	if err != nil {
-		return entity.Album{}, fmt.Errorf("ImagesUseCase - GetScheduledAlbum - GetRandomExcludeRecent: %w", err)
+		return entity.Album{}, fmt.Errorf("ImagesUseCase - GetScheduledAlbum - %w", err)
 	}
+
+	pick, ok := plan.Pick(rand.Float64()) //nolint:gosec // choosing a meme album needs no cryptographic randomness
+	if !ok {
+		return entity.Album{}, fmt.Errorf("ImagesUseCase - GetScheduledAlbum: %w (albums=%s)", entity.ErrNoAlbumsInScope, filter.Describe())
+	}
+
+	album, err := uc.albums.GetByID(ctx, pick.AlbumID)
+	if err != nil {
+		return entity.Album{}, fmt.Errorf("ImagesUseCase - GetScheduledAlbum - GetByID %d: %w", pick.AlbumID, err)
+	}
+
 	return album, nil
+}
+
+// PlanScheduledDraw works out everything a scheduled draw decides before it
+// picks: the albums in scope, the history window it skips, and each remaining
+// album's chance under selection. GetScheduledAlbum picks from it; the rule
+// preview shows it, so the odds the dashboard displays are the ones the
+// scheduler uses.
+func (uc *UseCase) PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.DrawPlan, error) {
+	inScope, err := uc.albums.ListDrawCandidates(ctx, filter)
+	if err != nil {
+		return entity.DrawPlan{}, fmt.Errorf("PlanScheduledDraw - ListDrawCandidates: %w", err)
+	}
+
+	recent, err := uc.albums.ListRecentlySent(ctx, excludeN)
+	if err != nil {
+		return entity.DrawPlan{}, fmt.Errorf("PlanScheduledDraw - ListRecentlySent: %w", err)
+	}
+
+	return entity.NewDrawPlan(inScope, recent, selection), nil
 }
 
 // GetComicPages returns the album's images in reading order for comic delivery:

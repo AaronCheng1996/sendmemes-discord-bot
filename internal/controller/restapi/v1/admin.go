@@ -313,6 +313,7 @@ func ruleFromBody(body request.DeliveryRuleWrite) entity.DeliveryRule {
 
 		MessageStyle: body.MessageStyle,
 		AlbumFilter:  body.AlbumFilter.Normalized(),
+		Selection:    entity.AlbumSelection(strings.TrimSpace(body.Selection)),
 	}
 }
 

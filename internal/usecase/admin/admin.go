@@ -236,6 +236,7 @@ func (uc *UseCase) CreateRule(ctx context.Context, rule entity.DeliveryRule, act
 	}
 	_ = uc.RecordAudit(ctx, actor, "rule.create", "delivery_rule", strconv.FormatInt(out.ID, 10), map[string]any{
 		"trigger_type": out.TriggerType, "channel_id": out.ChannelID, "name": out.Name,
+		"selection": out.Selection,
 	})
 	return out, nil
 }
@@ -247,6 +248,7 @@ func (uc *UseCase) UpdateRule(ctx context.Context, id int64, rule entity.Deliver
 	}
 	_ = uc.RecordAudit(ctx, actor, "rule.update", "delivery_rule", strconv.FormatInt(id, 10), map[string]any{
 		"trigger_type": out.TriggerType, "channel_id": out.ChannelID, "enabled": out.Enabled,
+		"selection": out.Selection,
 	})
 	return out, nil
 }

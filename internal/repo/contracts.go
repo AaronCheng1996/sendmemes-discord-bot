@@ -83,12 +83,15 @@ type (
 		GetRandom(ctx context.Context, filter entity.AlbumPathFilter) (entity.Album, error)
 		Update(ctx context.Context, id int, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error)
 		Delete(ctx context.Context, id int) error
-		// GetRandomExcludeRecent returns a random album in filter's scope that is
-		// NOT among the excludeN most recently sent (by last_sent_at DESC).
-		// When no eligible album exists (all sent within the history window),
-		// it falls back to GetRandom — still filtered — so the scheduler never
-		// stalls and never escapes the rule's scope.
-		GetRandomExcludeRecent(ctx context.Context, excludeN int, filter entity.AlbumPathFilter) (entity.Album, error)
+		// ListDrawCandidates returns every album a scheduled draw in filter's
+		// scope could consider — not missing, inside the filter — with its
+		// rating and live media count, ordered by id. History exclusion is
+		// applied on top by entity.NewDrawPlan, not here.
+		ListDrawCandidates(ctx context.Context, filter entity.AlbumPathFilter) ([]entity.DrawCandidate, error)
+		// ListRecentlySent returns the limit most recently sent albums across
+		// the whole library, newest first: the anti-repeat history window a
+		// scheduled draw skips. A limit of 0 or less returns nothing.
+		ListRecentlySent(ctx context.Context, limit int) ([]entity.RecentSend, error)
 		// MarkSent stamps last_sent_at = NOW() for albumID.
 		MarkSent(ctx context.Context, albumID int) error
 		// IncrRating increments positive_rating by 1 for albumID.

@@ -160,21 +160,6 @@ func (mr *MockAlbumsRepoMockRecorder) GetRandom(ctx, filter any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRandom", reflect.TypeOf((*MockAlbumsRepo)(nil).GetRandom), ctx, filter)
 }
 
-// GetRandomExcludeRecent mocks base method.
-func (m *MockAlbumsRepo) GetRandomExcludeRecent(ctx context.Context, excludeN int, filter entity.AlbumPathFilter) (entity.Album, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetRandomExcludeRecent", ctx, excludeN, filter)
-	ret0, _ := ret[0].(entity.Album)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetRandomExcludeRecent indicates an expected call of GetRandomExcludeRecent.
-func (mr *MockAlbumsRepoMockRecorder) GetRandomExcludeRecent(ctx, excludeN, filter any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRandomExcludeRecent", reflect.TypeOf((*MockAlbumsRepo)(nil).GetRandomExcludeRecent), ctx, excludeN, filter)
-}
-
 // IncrRating mocks base method.
 func (m *MockAlbumsRepo) IncrRating(ctx context.Context, albumID int) error {
 	m.ctrl.T.Helper()
@@ -202,6 +187,36 @@ func (m *MockAlbumsRepo) List(ctx context.Context, q repo.AlbumAdminListQuery, o
 func (mr *MockAlbumsRepoMockRecorder) List(ctx, q, offset, limit any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockAlbumsRepo)(nil).List), ctx, q, offset, limit)
+}
+
+// ListDrawCandidates mocks base method.
+func (m *MockAlbumsRepo) ListDrawCandidates(ctx context.Context, filter entity.AlbumPathFilter) ([]entity.DrawCandidate, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDrawCandidates", ctx, filter)
+	ret0, _ := ret[0].([]entity.DrawCandidate)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDrawCandidates indicates an expected call of ListDrawCandidates.
+func (mr *MockAlbumsRepoMockRecorder) ListDrawCandidates(ctx, filter any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDrawCandidates", reflect.TypeOf((*MockAlbumsRepo)(nil).ListDrawCandidates), ctx, filter)
+}
+
+// ListRecentlySent mocks base method.
+func (m *MockAlbumsRepo) ListRecentlySent(ctx context.Context, limit int) ([]entity.RecentSend, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRecentlySent", ctx, limit)
+	ret0, _ := ret[0].([]entity.RecentSend)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRecentlySent indicates an expected call of ListRecentlySent.
+func (mr *MockAlbumsRepoMockRecorder) ListRecentlySent(ctx, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecentlySent", reflect.TypeOf((*MockAlbumsRepo)(nil).ListRecentlySent), ctx, limit)
 }
 
 // MarkMissingExcept mocks base method.

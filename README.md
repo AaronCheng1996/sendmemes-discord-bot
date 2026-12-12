@@ -69,7 +69,14 @@ other options.
   Discord posting. Each rule has a `trigger_type`:
   - `scheduled` — every `send_interval`, deliver a random album to the rule's
     channel (anti-repeat via `history_size` + `last_sent_at`; the exclusion
-    window resets once every album has cycled through).
+    window resets once every album has cycled through). The rule's `selection`
+    sets the odds: `uniform` (the default) gives every eligible album the same
+    chance; `rating` weights each by its reactions, **weight = 1 +
+    max(`positive_rating`, 0)** — an album with 4 reactions is five times as
+    likely as one with none, and an unrated album still comes up now and then.
+    Selection only changes the odds: the history window, the album filter and
+    the missing-album exclusion still decide which albums are in the running,
+    and the window still resets the same way.
   - `new_album` / `new_files` — when a pCloud sync discovers a new album, or
     new files in an existing album, post the new media to the rule's channel.
 
@@ -444,7 +451,9 @@ apply in every mode. An album is the top style layer, so its `caption` and
   `size_bytes`). Soft-deleted rows are hidden unless `include_deleted=1`, as
   missing albums are on `/albums` unless `include_missing=1`
 - Delivery rules CRUD (`/delivery-rules`) — including per-rule
-  `message_style` (format, title, body and the embed options)
+  `message_style` (format, title, body and the embed options), `album_filter`
+  and `selection` (`uniform` or `rating`; omitted or empty means `uniform`,
+  anything else is a `400`)
 - Sync settings read/update (`/sync-settings`) and manual sync
   (`/sync/trigger-now`)
 - Manual scheduled send (`/schedule/trigger-now`) and per-album test send
@@ -655,8 +664,6 @@ web                     # the viewing site (git submodule)
 
 ## Roadmap / known follow-ups
 
-- Weighted album selection that biases toward higher `positive_rating`
-  (`ORDER BY RANDOM() * (1 + positive_rating) DESC`).
 - Move the remaining in-code tunables (`albumBatchSize`, `reactMapMaxSize`,
   `downloadTimeout`, `maxSyncNotifyMessages`, `scheduleReconcileInterval`) to
   env when deployments need to differ.

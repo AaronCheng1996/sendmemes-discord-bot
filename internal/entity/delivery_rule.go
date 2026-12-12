@@ -35,8 +35,11 @@ type DeliveryRule struct {
 	// zero value covers every album. A scheduled rule uses it to shrink the pool
 	// it draws from; an event rule uses it to ignore albums outside its subtree.
 	AlbumFilter AlbumPathFilter `json:"album_filter"`
-	CreatedAt   time.Time       `json:"created_at,omitempty"`
-	UpdatedAt   time.Time       `json:"updated_at,omitempty"`
+	// Selection is how a scheduled draw weighs the albums it may pick. Event
+	// rules store it but never draw, so it has no effect on them.
+	Selection AlbumSelection `json:"selection"`
+	CreatedAt time.Time      `json:"created_at,omitempty"`
+	UpdatedAt time.Time      `json:"updated_at,omitempty"`
 
 	// NextRunAt and ScheduleDescription are computed on read for scheduled
 	// rules (never persisted) so the UI can show when a rule will next fire.

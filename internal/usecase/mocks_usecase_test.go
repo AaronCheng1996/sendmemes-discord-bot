@@ -226,18 +226,18 @@ func (mr *MockImagesMockRecorder) GetRandomVideo(ctx, albumID any) *gomock.Call 
 }
 
 // GetScheduledAlbum mocks base method.
-func (m *MockImages) GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter) (entity.Album, error) {
+func (m *MockImages) GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.Album, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetScheduledAlbum", ctx, excludeN, filter)
+	ret := m.ctrl.Call(m, "GetScheduledAlbum", ctx, excludeN, filter, selection)
 	ret0, _ := ret[0].(entity.Album)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetScheduledAlbum indicates an expected call of GetScheduledAlbum.
-func (mr *MockImagesMockRecorder) GetScheduledAlbum(ctx, excludeN, filter any) *gomock.Call {
+func (mr *MockImagesMockRecorder) GetScheduledAlbum(ctx, excludeN, filter, selection any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetScheduledAlbum", reflect.TypeOf((*MockImages)(nil).GetScheduledAlbum), ctx, excludeN, filter)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetScheduledAlbum", reflect.TypeOf((*MockImages)(nil).GetScheduledAlbum), ctx, excludeN, filter, selection)
 }
 
 // IncrAlbumRating mocks base method.
@@ -266,6 +266,21 @@ func (m *MockImages) MarkAlbumSent(ctx context.Context, albumID int) error {
 func (mr *MockImagesMockRecorder) MarkAlbumSent(ctx, albumID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkAlbumSent", reflect.TypeOf((*MockImages)(nil).MarkAlbumSent), ctx, albumID)
+}
+
+// PlanScheduledDraw mocks base method.
+func (m *MockImages) PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.DrawPlan, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PlanScheduledDraw", ctx, excludeN, filter, selection)
+	ret0, _ := ret[0].(entity.DrawPlan)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PlanScheduledDraw indicates an expected call of PlanScheduledDraw.
+func (mr *MockImagesMockRecorder) PlanScheduledDraw(ctx, excludeN, filter, selection any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PlanScheduledDraw", reflect.TypeOf((*MockImages)(nil).PlanScheduledDraw), ctx, excludeN, filter, selection)
 }
 
 // ResolvePreviewURL mocks base method.
