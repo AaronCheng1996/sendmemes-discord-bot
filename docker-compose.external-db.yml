@@ -102,6 +102,9 @@ services:
       ADMIN_LINK: ${WEB_ADMIN_LINK:-}
       CACHE_THUMB_MB: ${WEB_CACHE_THUMB_MB:-512}
       CACHE_MEDIA_MB: ${WEB_CACHE_MEDIA_MB:-4096}
+      CACHE_WARM: ${WEB_CACHE_WARM:-true}
+      PUSH: ${WEB_PUSH:-true}
+      PUSH_CONTACT: ${WEB_PUSH_CONTACT:-}
       TZ: ${TZ:-Asia/Taipei}
     ports:
       - "8092:8095"

@@ -635,7 +635,7 @@ Highlights:
 | `POSTGRES_*` / `PG_URL` | PostgreSQL connection (PG_URL takes precedence) |
 | `ADMIN_API_KEY` | Required for every `/v1/admin/*` request and for the UI sign-in |
 | `VIEWER_API_KEY` | Read-only key for sendmemes-web (`/v1/viewer/*`); unset disables it |
-| `WEB_NSFW_FOLDERS`, `WEB_CACHE_THUMB_MB`, `WEB_CACHE_MEDIA_MB` | sendmemes-web's settings (see [Viewing site](#viewing-site)) |
+| `WEB_NSFW_FOLDERS`, `WEB_CACHE_THUMB_MB`, `WEB_CACHE_MEDIA_MB`, `WEB_CACHE_WARM`, `WEB_PUSH`, `WEB_PUSH_CONTACT` | sendmemes-web's settings (see [Viewing site](#viewing-site) and `.env.example`) |
 | `HTTP_WRITE_TIMEOUT` | Longest a single response may take to write (default `10m`); sendmemes-web streams videos through the bot |
 | `DISCORD_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` | Discord bot identity |
 | `DISCORD_CHANNEL_ID`, `DISCORD_SEND_INTERVAL`, `DISCORD_SEND_HISTORY_SIZE` | Seed the default **scheduled** delivery rule (once, when `delivery_rules` is empty) |
