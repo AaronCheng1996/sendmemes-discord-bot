@@ -78,7 +78,7 @@ func (uc *UseCase) ListAlbums(ctx context.Context, q repo.AlbumAdminListQuery, o
 		return nil, 0, err
 	}
 	for i := range items {
-		url, _, perr := uc.resolveAlbumPreviewURL(ctx, items[i])
+		url, perr := uc.resolveAlbumPreviewURL(ctx, &items[i])
 		if perr != nil {
 			// Preview is best-effort; skip without failing the whole list.
 			continue
@@ -89,30 +89,32 @@ func (uc *UseCase) ListAlbums(ctx context.Context, q repo.AlbumAdminListQuery, o
 }
 
 // resolveAlbumPreviewURL picks the album's cover image (if any) or the lowest-id
-// image as a fallback, then resolves it to a public URL.
-func (uc *UseCase) resolveAlbumPreviewURL(ctx context.Context, album entity.Album) (string, bool, error) {
+// image as a fallback, then resolves it to a public URL. An album with no image
+// at all yields an empty URL and no error.
+func (uc *UseCase) resolveAlbumPreviewURL(ctx context.Context, album *entity.Album) (string, error) {
 	var img entity.Image
 	if album.HasCover && album.CoverImageID > 0 {
 		var err error
 		img, err = uc.images.GetByID(ctx, album.CoverImageID)
 		if err != nil {
-			return "", false, err
+			return "", err
 		}
 	} else {
 		fallback, found, err := uc.images.GetFirstByAlbum(ctx, album.ID)
 		if err != nil {
-			return "", false, err
+			return "", err
 		}
 		if !found {
-			return "", false, nil
+			return "", nil
 		}
 		img = fallback
 	}
 	url, err := uc.imagesUC.ResolvePreviewURL(ctx, img)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
-	return url, true, nil
+
+	return url, nil
 }
 
 func (uc *UseCase) GetAlbum(ctx context.Context, id int) (entity.Album, error) {

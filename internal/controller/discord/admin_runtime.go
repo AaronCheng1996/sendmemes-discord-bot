@@ -124,8 +124,7 @@ func (b *Bot) TriggerSyncNow(ctx context.Context) (entity.SyncReport, error) {
 }
 
 // GetDiscordStatus returns current session online status and username.
-func (b *Bot) GetDiscordStatus(ctx context.Context) (bool, string) {
-	_ = ctx
+func (b *Bot) GetDiscordStatus(_ context.Context) (connected bool, user string) {
 	if b.session == nil || b.session.State == nil || b.session.State.User == nil {
 		return false, ""
 	}
