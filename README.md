@@ -638,6 +638,7 @@ Highlights:
 | `VIEWER_API_KEY` | Read-only key for sendmemes-web (`/v1/viewer/*`); unset disables it |
 | `WEB_NSFW_FOLDERS`, `WEB_CACHE_THUMB_MB`, `WEB_CACHE_MEDIA_MB`, `WEB_CACHE_WARM`, `WEB_PUSH`, `WEB_PUSH_CONTACT` | sendmemes-web's settings (see [Viewing site](#viewing-site) and `.env.example`) |
 | `HTTP_WRITE_TIMEOUT` | Longest a single response may take to write (default `10m`); sendmemes-web streams videos through the bot |
+| `TZ` | Time zone the bot reads cron schedules in, and the one digest periods and the `{date}`/`{time}` placeholders are shown in (the compose files default it to `Asia/Taipei`; unset, it is UTC). The image carries its own zone data. Changing it moves every cron rule: `0 20 * * *` means 20:00 in this zone |
 | `DISCORD_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` | Discord bot identity |
 | `DISCORD_CHANNEL_ID`, `DISCORD_SEND_INTERVAL`, `DISCORD_SEND_HISTORY_SIZE` | Seed the default **scheduled** delivery rule (once, when `delivery_rules` is empty) |
 | `DISCORD_NOTIFY_CHANNEL_ID` | Seeds default **new_album** + **new_files** rules (once, when `delivery_rules` is empty; empty = no notify rules) |
@@ -701,7 +702,7 @@ compose file; there is nothing else to deploy.
 | Variable | Default | |
 |---|---|---|
 | `BACKUP_TIME` | `04:00` | When to dump, `HH:MM` in the container's `TZ` |
-| `TZ` | `Asia/Taipei` | Time zone of `BACKUP_TIME` and of the file names |
+| `TZ` | `Asia/Taipei` | Time zone of `BACKUP_TIME` and of the file names (the same variable sets the bot's) |
 | `BACKUP_KEEP_DAYS` | `14` | Dumps older than this are deleted |
 | `BACKUP_DIR` | `./backups` | Host folder the dumps land in (bind mount) |
 | `BACKUP_INGEST_KEY` | `INGEST_API_KEY` | Key used to report runs; set it if the ingest key was rotated on the dashboard |
