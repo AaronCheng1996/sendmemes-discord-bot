@@ -269,6 +269,7 @@ type Bot struct {
 	appSettingsUC usecase.AppSettings
 	runsUC        usecase.TaskRuns
 	digestUC      usecase.Digests
+	alertsUC      usecase.Alerts
 	session       *discordgo.Session
 	httpClient    *http.Client
 	mu            sync.Mutex
@@ -298,6 +299,7 @@ func NewBot(
 	appSettingsUC usecase.AppSettings,
 	runsUC usecase.TaskRuns,
 	digestUC usecase.Digests,
+	alertsUC usecase.Alerts,
 ) (*Bot, error) {
 	s, err := discordgo.New("Bot " + cfg.Discord.Token)
 	if err != nil {
@@ -323,6 +325,7 @@ func NewBot(
 		appSettingsUC: appSettingsUC,
 		runsUC:        runsUC,
 		digestUC:      digestUC,
+		alertsUC:      alertsUC,
 		session:       s,
 		// Separate client for pCloud downloads (same generous timeout).
 		httpClient: &http.Client{Timeout: downloadTimeout},

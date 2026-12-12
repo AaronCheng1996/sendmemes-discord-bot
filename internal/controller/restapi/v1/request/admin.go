@@ -107,3 +107,11 @@ type TaskRunComplete struct {
 	Detail     map[string]any `json:"detail"`
 	Error      string         `json:"error"`
 }
+
+// AlertSettingsPut updates the operator-alert settings. A field left out keeps
+// its value; channel_id "" clears the stored channel, falling back to the
+// DISCORD_ALERT_CHANNEL_ID env value.
+type AlertSettingsPut struct {
+	Enabled   *bool   `json:"enabled"`
+	ChannelID *string `json:"channel_id"`
+}

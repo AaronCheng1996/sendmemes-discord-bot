@@ -18,7 +18,7 @@ import (
 // NewRouter -.
 func NewRouter(
 	app *fiber.App, cfg *config.Config, a usecase.Admin, viewer usecase.Viewer,
-	runs usecase.TaskRuns, settings usecase.AppSettings, l logger.Interface,
+	runs usecase.TaskRuns, settings usecase.AppSettings, alerts usecase.Alerts, l logger.Interface,
 ) {
 	// Options
 	app.Use(cors.New(cors.Config{
@@ -53,6 +53,7 @@ func NewRouter(
 	{
 		adminGroup := apiV1Group.Group("/admin", middleware.AdminAPIKey(cfg.Admin.APIKey))
 		v1.NewAdminRoutes(adminGroup, a, l)
+		v1.NewAlertRoutes(adminGroup, alerts, a, l)
 
 		// The viewer must be registered before the ingest group below. That
 		// group's key check is mounted on the bare /v1 prefix, and Fiber runs a

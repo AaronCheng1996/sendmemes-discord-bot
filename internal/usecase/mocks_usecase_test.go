@@ -579,6 +579,149 @@ func (mr *MockDigestsMockRecorder) Summarize(ctx, rule, firedAt any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Summarize", reflect.TypeOf((*MockDigests)(nil).Summarize), ctx, rule, firedAt)
 }
 
+// MockAlerts is a mock of Alerts interface.
+type MockAlerts struct {
+	ctrl     *gomock.Controller
+	recorder *MockAlertsMockRecorder
+	isgomock struct{}
+}
+
+// MockAlertsMockRecorder is the mock recorder for MockAlerts.
+type MockAlertsMockRecorder struct {
+	mock *MockAlerts
+}
+
+// NewMockAlerts creates a new mock instance.
+func NewMockAlerts(ctrl *gomock.Controller) *MockAlerts {
+	mock := &MockAlerts{ctrl: ctrl}
+	mock.recorder = &MockAlertsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAlerts) EXPECT() *MockAlertsMockRecorder {
+	return m.recorder
+}
+
+// ObserveRun mocks base method.
+func (m *MockAlerts) ObserveRun(run *entity.TaskRun) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "ObserveRun", run)
+}
+
+// ObserveRun indicates an expected call of ObserveRun.
+func (mr *MockAlertsMockRecorder) ObserveRun(run any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ObserveRun", reflect.TypeOf((*MockAlerts)(nil).ObserveRun), run)
+}
+
+// Raise mocks base method.
+func (m *MockAlerts) Raise(a *entity.Alert) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Raise", a)
+}
+
+// Raise indicates an expected call of Raise.
+func (mr *MockAlertsMockRecorder) Raise(a any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Raise", reflect.TypeOf((*MockAlerts)(nil).Raise), a)
+}
+
+// Resolve mocks base method.
+func (m *MockAlerts) Resolve(source, task string) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Resolve", source, task)
+}
+
+// Resolve indicates an expected call of Resolve.
+func (mr *MockAlertsMockRecorder) Resolve(source, task any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Resolve", reflect.TypeOf((*MockAlerts)(nil).Resolve), source, task)
+}
+
+// SendTest mocks base method.
+func (m *MockAlerts) SendTest(ctx context.Context) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendTest", ctx)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SendTest indicates an expected call of SendTest.
+func (mr *MockAlertsMockRecorder) SendTest(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendTest", reflect.TypeOf((*MockAlerts)(nil).SendTest), ctx)
+}
+
+// Settings mocks base method.
+func (m *MockAlerts) Settings(ctx context.Context) (entity.AlertSettings, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Settings", ctx)
+	ret0, _ := ret[0].(entity.AlertSettings)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Settings indicates an expected call of Settings.
+func (mr *MockAlertsMockRecorder) Settings(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Settings", reflect.TypeOf((*MockAlerts)(nil).Settings), ctx)
+}
+
+// UpdateSettings mocks base method.
+func (m *MockAlerts) UpdateSettings(ctx context.Context, enabled *bool, channelID *string) (entity.AlertSettings, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateSettings", ctx, enabled, channelID)
+	ret0, _ := ret[0].(entity.AlertSettings)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateSettings indicates an expected call of UpdateSettings.
+func (mr *MockAlertsMockRecorder) UpdateSettings(ctx, enabled, channelID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateSettings", reflect.TypeOf((*MockAlerts)(nil).UpdateSettings), ctx, enabled, channelID)
+}
+
+// MockAlertPoster is a mock of AlertPoster interface.
+type MockAlertPoster struct {
+	ctrl     *gomock.Controller
+	recorder *MockAlertPosterMockRecorder
+	isgomock struct{}
+}
+
+// MockAlertPosterMockRecorder is the mock recorder for MockAlertPoster.
+type MockAlertPosterMockRecorder struct {
+	mock *MockAlertPoster
+}
+
+// NewMockAlertPoster creates a new mock instance.
+func NewMockAlertPoster(ctrl *gomock.Controller) *MockAlertPoster {
+	mock := &MockAlertPoster{ctrl: ctrl}
+	mock.recorder = &MockAlertPosterMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAlertPoster) EXPECT() *MockAlertPosterMockRecorder {
+	return m.recorder
+}
+
+// PostAlert mocks base method.
+func (m *MockAlertPoster) PostAlert(ctx context.Context, channelID string, a *entity.Alert) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PostAlert", ctx, channelID, a)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PostAlert indicates an expected call of PostAlert.
+func (mr *MockAlertPosterMockRecorder) PostAlert(ctx, channelID, a any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostAlert", reflect.TypeOf((*MockAlertPoster)(nil).PostAlert), ctx, channelID, a)
+}
+
 // MockAppSettings is a mock of AppSettings interface.
 type MockAppSettings struct {
 	ctrl     *gomock.Controller
@@ -661,6 +804,21 @@ func (m *MockAppSettings) HasIngestAPIKey(ctx context.Context) (bool, error) {
 func (mr *MockAppSettingsMockRecorder) HasIngestAPIKey(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasIngestAPIKey", reflect.TypeOf((*MockAppSettings)(nil).HasIngestAPIKey), ctx)
+}
+
+// SetAlerts mocks base method.
+func (m *MockAppSettings) SetAlerts(ctx context.Context, enabled *bool, channelID string) (entity.AppSettings, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetAlerts", ctx, enabled, channelID)
+	ret0, _ := ret[0].(entity.AppSettings)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetAlerts indicates an expected call of SetAlerts.
+func (mr *MockAppSettingsMockRecorder) SetAlerts(ctx, enabled, channelID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetAlerts", reflect.TypeOf((*MockAppSettings)(nil).SetAlerts), ctx, enabled, channelID)
 }
 
 // SetIngestAPIKey mocks base method.

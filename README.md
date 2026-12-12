@@ -302,6 +302,35 @@ This is not the same thing as the in-memory job list behind the dashboard's
 progress indicator: that one is capped at 50 and forgotten on restart, and it
 exists to show what is running right now. `task_runs` is the durable history.
 
+### Operator alerts
+
+The bot reports its own failures to a Discord channel, so a broken sync is
+noticed by someone who can fix it rather than sitting in a log. It alerts on:
+
+- any `task_runs` row that ends `failed` — its own syncs, scheduled sends and
+  digests, and whatever reports through `/v1/runs` (the crawler, the backup
+  sidecar);
+- a sync whose scan returned no media at all (`sync` / `empty scan`), which
+  succeeds as far as the run log is concerned but almost always means broken
+  credentials or a wrong root folder;
+- the media source rejecting the bot's credentials (`pcloud` / `auth`), from a
+  sync or from resolving a download link during a send. The run that hit it
+  fails too, so expect both alerts.
+
+Each (source, task) pair alerts at most once per 6 hours; repeats in between
+are counted and mentioned by the next alert. When a pair that alerted next
+succeeds, a ✅ recovery notice follows. That state is in memory, so a restart
+forgets open incidents (at worst one alert repeats).
+
+The channel is `DISCORD_ALERT_CHANNEL_ID`, overridden by the one set on the
+Settings page. Alerts are on by default whenever a channel is known.
+
+| Endpoint | |
+|---|---|
+| `GET /v1/admin/alert-settings` | `{"enabled": true, "channel_id": "…", "source": "settings"\|"env"\|"none", "env_channel_id": "…", "effective_channel_id": "…"}` — `channel_id` is the stored value, `effective_channel_id` the one in force |
+| `PUT /v1/admin/alert-settings` | `{"enabled": true, "channel_id": "123"}`; a field left out keeps its value, `"channel_id": ""` falls back to the env var. Audited as `settings.alerts` |
+| `POST /v1/admin/alert-settings/test` | Posts a test alert even while alerts are off: `{"sent": true, "channel_id": "…"}`, or 400 with the reason |
+
 ### Customizing messages
 
 Three layers shape a post, each overriding the one below it **per field**:
@@ -503,6 +532,8 @@ Each digest is recorded in `task_runs` with source `digest`.
   Activity page: content discovered, files and folders removed, folders renamed
 - Run log (`/task-runs`, plus `/task-runs/sources` for the filter) — the
   Logs page's durable history, filterable by `source` and `status`
+- Operator alerts (`GET`/`PUT /alert-settings`, `POST /alert-settings/test`) —
+  see [Operator alerts](#operator-alerts)
 - Aggregated system status (DB ping + Discord session + sync interval + rule
   count + next scheduled run + last sync time + album/image/video counts) at
   `/system/status`
@@ -571,6 +602,7 @@ Highlights:
 | `DISCORD_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` | Discord bot identity |
 | `DISCORD_CHANNEL_ID`, `DISCORD_SEND_INTERVAL`, `DISCORD_SEND_HISTORY_SIZE` | Seed the default **scheduled** delivery rule (once, when `delivery_rules` is empty) |
 | `DISCORD_NOTIFY_CHANNEL_ID` | Seeds default **new_album** + **new_files** rules (once, when `delivery_rules` is empty; empty = no notify rules) |
+| `DISCORD_ALERT_CHANNEL_ID` | Channel for [operator alerts](#operator-alerts), used while none is set on the Settings page (empty = no alerts unless one is set there) |
 | `ALBUM_DEFAULT_SEND_MODE` | Default `send_mode` for albums created by sync and admin creates that omit one (`Order`/`Random`/`Single`/`Video`/`Custom`, default `Random`) |
 | `DISCORD_UPLOAD_LIMIT_MB` | Per-message attachment budget, and the floor for it — a server's Boost tier raises it automatically (default `20`; see [Upload budget](#discord-side)) |
 | `FULL_ALBUM_PAGE_THRESHOLD`, `FULL_ALBUM_PAGE_SIZE` | Albums over the threshold post one page at a time behind a button (defaults `200` / `100`; threshold `0` disables paging) |

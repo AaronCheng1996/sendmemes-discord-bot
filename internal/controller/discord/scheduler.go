@@ -140,6 +140,8 @@ func (b *Bot) recordSyncRun(ctx context.Context, trigger string, started time.Ti
 		summary = "Source returned no media at all; missing-album pass skipped"
 	}
 
+	b.alertSyncScan(report, runErr)
+
 	b.recordRun(ctx, &entity.TaskRun{
 		Source:    entity.TaskRunSourceSync,
 		Task:      trigger,

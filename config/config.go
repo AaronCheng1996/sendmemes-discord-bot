@@ -70,6 +70,10 @@ type (
 		// notifications. Empty disables them. Per-guild DB override lives in
 		// discord_schedule_settings.notify_channel_id.
 		NotifyChannelID string `env:"DISCORD_NOTIFY_CHANNEL_ID"`
+		// AlertChannelID is where operator alerts go (failed runs, an empty
+		// sync, rejected source credentials) until a channel is stored from
+		// the dashboard. Empty with none stored disables them.
+		AlertChannelID string `env:"DISCORD_ALERT_CHANNEL_ID"`
 		// SendInterval is how often to push a random album (Go duration string, e.g. "6h").
 		SendInterval string `env:"DISCORD_SEND_INTERVAL" envDefault:"6h"`
 		// SendHistorySize is the number of most-recently-sent albums to exclude from

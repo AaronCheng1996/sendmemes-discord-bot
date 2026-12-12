@@ -19,12 +19,37 @@ const Retention = 30 * 24 * time.Hour
 
 // UseCase records and reads task runs.
 type UseCase struct {
-	repo repo.TaskRunsRepo
+	repo     repo.TaskRunsRepo
+	observer Observer
 }
 
+// Observer hears about every run that reaches a terminal status, whoever
+// reported it — this process or an ingest client. The alerts use case is one.
+type Observer interface {
+	ObserveRun(run *entity.TaskRun)
+}
+
+// Option configures a UseCase.
+type Option func(*UseCase)
+
+// WithObserver has o told about every finished run.
+func WithObserver(o Observer) Option { return func(uc *UseCase) { uc.observer = o } }
+
 // New creates a task run use case.
-func New(r repo.TaskRunsRepo) *UseCase {
-	return &UseCase{repo: r}
+func New(r repo.TaskRunsRepo, opts ...Option) *UseCase {
+	uc := &UseCase{repo: r}
+	for _, opt := range opts {
+		opt(uc)
+	}
+
+	return uc
+}
+
+// observe passes a stored run on once it has an outcome.
+func (uc *UseCase) observe(run *entity.TaskRun) {
+	if uc.observer != nil && run.Status != entity.TaskRunRunning {
+		uc.observer.ObserveRun(run)
+	}
 }
 
 // Record stores a run. A run reported with a terminal status is complete in one
@@ -38,6 +63,8 @@ func (uc *UseCase) Record(ctx context.Context, run entity.TaskRun) (entity.TaskR
 	if err != nil {
 		return entity.TaskRun{}, fmt.Errorf("TaskRunsUseCase - Record - Insert: %w", err)
 	}
+
+	uc.observe(&saved)
 
 	return saved, nil
 }
@@ -54,6 +81,8 @@ func (uc *UseCase) Complete(ctx context.Context, id int64, outcome entity.TaskRu
 	if err != nil {
 		return entity.TaskRun{}, fmt.Errorf("TaskRunsUseCase - Complete: %w", err)
 	}
+
+	uc.observe(&saved)
 
 	return saved, nil
 }

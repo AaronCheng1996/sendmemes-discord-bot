@@ -67,7 +67,7 @@ func viewerTestApp(t *testing.T) *fiber.App {
 	cfg.Admin.APIKey = "admin-key"
 	cfg.Viewer.APIKey = "viewer-key"
 	cfg.Metrics.Enabled = false
-	NewRouter(app, cfg, nil, fakeViewer{}, nil, fakeSettings{}, logger.New("error"))
+	NewRouter(app, cfg, nil, fakeViewer{}, nil, fakeSettings{}, nil, logger.New("error"))
 	return app
 }
 
