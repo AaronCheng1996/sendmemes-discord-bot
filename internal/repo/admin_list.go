@@ -1,5 +1,7 @@
 package repo
 
+import "time"
+
 // AlbumAdminListQuery drives filtered/sorted admin album listing.
 // Zero value: sort by id ascending, no filter, missing albums hidden.
 type AlbumAdminListQuery struct {
@@ -21,6 +23,8 @@ type AlbumAdminListQuery struct {
 type TaskRunListQuery struct {
 	Source string // exact match, e.g. "scheduled_send"; empty = any
 	Status string // running | succeeded | failed; empty = any
+	// Since keeps runs that started at or after it; the zero value keeps all.
+	Since time.Time
 }
 
 // AuditLogListQuery narrows an audit-log listing. The zero value returns every

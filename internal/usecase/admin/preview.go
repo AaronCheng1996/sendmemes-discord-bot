@@ -64,10 +64,7 @@ func (uc *UseCase) PreviewRule(ctx context.Context, id int64, count int) (entity
 		return entity.RulePreview{}, err
 	}
 
-	selection := rule.Selection
-	if selection == "" {
-		selection = entity.SelectionUniform
-	}
+	selection := ruleSelection(&rule)
 
 	out := entity.RulePreview{
 		RuleID:      rule.ID,
@@ -100,7 +97,7 @@ func (uc *UseCase) PreviewRule(ctx context.Context, id int64, count int) (entity
 		return out, nil
 	}
 
-	plan, err := uc.imagesUC.PlanScheduledDraw(ctx, rule.HistorySize, rule.AlbumFilter, selection)
+	plan, err := uc.planRuleDraw(ctx, &rule)
 	if err != nil {
 		return entity.RulePreview{}, err
 	}
@@ -108,7 +105,30 @@ func (uc *UseCase) PreviewRule(ctx context.Context, id int64, count int) (entity
 	out.AlbumsInScope = plan.InScope
 	out.EligibleAlbums = plan.Eligible()
 	out.Recent = append(out.Recent, plan.Recent...)
-	out.Candidates = append(out.Candidates, plan.Pool[:min(len(plan.Pool), maxPreviewCandidates)]...)
+	out.Candidates = append(out.Candidates, topCandidates(&plan, maxPreviewCandidates)...)
 
 	return out, nil
+}
+
+// ruleSelection is the selection a rule's draw uses: its own, or uniform when
+// it has none stored.
+func ruleSelection(rule *entity.DeliveryRule) entity.AlbumSelection {
+	if rule.Selection == "" {
+		return entity.SelectionUniform
+	}
+
+	return rule.Selection
+}
+
+// planRuleDraw is what a scheduled rule's next draw decides before it rolls
+// the dice: the history window it skips and each album's chance. The rule
+// preview and the overview's "likely next" both show it.
+func (uc *UseCase) planRuleDraw(ctx context.Context, rule *entity.DeliveryRule) (entity.DrawPlan, error) {
+	return uc.imagesUC.PlanScheduledDraw(ctx, rule.HistorySize, rule.AlbumFilter, ruleSelection(rule))
+}
+
+// topCandidates returns the n albums a plan most likely picks, most likely
+// first (the order the plan keeps its pool in).
+func topCandidates(plan *entity.DrawPlan, n int) []entity.DrawCandidate {
+	return plan.Pool[:min(len(plan.Pool), n)]
 }

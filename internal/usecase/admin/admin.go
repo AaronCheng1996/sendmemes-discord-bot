@@ -27,9 +27,20 @@ type UseCase struct {
 	stats       repo.StatsRepo
 	runtime     usecase.AdminRuntime
 	jobs        usecase.Jobs
+	// alerts is optional; without it the overview reports alerts as off.
+	alerts usecase.Alerts
 	// defaultSendMode is applied when CreateAlbum/UpdateAlbum omit a send mode.
 	defaultSendMode entity.AlbumSendMode
+	// started is when this process came up, which is also when the bot's
+	// schedule timers started: a duration schedule counts from it.
+	started time.Time
 }
+
+// Option configures the admin use case beyond its required collaborators.
+type Option func(*UseCase)
+
+// WithAlerts lets the overview report whether failure alerts are on.
+func WithAlerts(a usecase.Alerts) Option { return func(uc *UseCase) { uc.alerts = a } }
 
 // New creates admin usecase.
 func New(
@@ -46,8 +57,9 @@ func New(
 	runtime usecase.AdminRuntime,
 	jobs usecase.Jobs,
 	defaultSendMode entity.AlbumSendMode,
+	opts ...Option,
 ) *UseCase {
-	return &UseCase{
+	uc := &UseCase{
 		albums:          albums,
 		images:          images,
 		imagesUC:        imagesUC,
@@ -61,7 +73,13 @@ func New(
 		runtime:         runtime,
 		jobs:            jobs,
 		defaultSendMode: defaultSendMode,
+		started:         time.Now(),
 	}
+	for _, opt := range opts {
+		opt(uc)
+	}
+
+	return uc
 }
 
 // ListAlbums returns paginated albums with preview URLs already resolved.
@@ -516,16 +534,9 @@ func (uc *UseCase) GetSystemStatus(ctx context.Context) (entity.SystemStatus, er
 	if err != nil {
 		return entity.SystemStatus{}, err
 	}
-	dbStatus := "ok"
-	if uc.system != nil {
-		if err = uc.system.Ping(ctx); err != nil {
-			dbStatus = "fail"
-		}
-	}
-	connected, user := false, ""
-	if uc.runtime != nil {
-		connected, user = uc.runtime.GetDiscordStatus(ctx)
-	}
+
+	dbStatus := uc.databaseStatus(ctx)
+	connected, user := uc.discordStatus(ctx)
 
 	nextRun, err := uc.nextScheduledRun(ctx)
 	if err != nil {
@@ -561,6 +572,26 @@ func (uc *UseCase) GetSystemStatus(ctx context.Context) (entity.SystemStatus, er
 		ImageCount:       imageCount,
 		VideoCount:       videoCount,
 	}, nil
+}
+
+// databaseStatus pings the database: "ok" or "fail".
+func (uc *UseCase) databaseStatus(ctx context.Context) string {
+	if uc.system != nil {
+		if err := uc.system.Ping(ctx); err != nil {
+			return "fail"
+		}
+	}
+
+	return "ok"
+}
+
+// discordStatus reports whether the bot's Discord session is up, and as whom.
+func (uc *UseCase) discordStatus(ctx context.Context) (connected bool, user string) {
+	if uc.runtime == nil {
+		return false, ""
+	}
+
+	return uc.runtime.GetDiscordStatus(ctx)
 }
 
 // nextScheduledRun returns the earliest NextRunAt among enabled scheduled

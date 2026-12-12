@@ -91,6 +91,15 @@ func Upcoming(s Spec, after time.Time, n int) []time.Time {
 	return runs
 }
 
+// Interval reports a duration schedule's fixed interval. A cron schedule has
+// none: it fires on the wall clock, so when its timer started is irrelevant,
+// whereas a duration's next tick depends on exactly that.
+func Interval(s Spec) (time.Duration, bool) {
+	v, ok := s.(intervalSpec)
+
+	return v.d, ok
+}
+
 // Describe returns a short human-readable summary of s (e.g. "every 6h" or
 // "at 09:00 every day"). It covers common duration and cron shapes; anything
 // it doesn't recognize is returned verbatim rather than guessed at.

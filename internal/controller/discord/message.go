@@ -54,8 +54,12 @@ const testMarker = "[TEST] "
 // sendContext describes the delivery a message belongs to, as opposed to how it
 // is styled. It supplies the context-dependent placeholders.
 type sendContext struct {
-	Test      bool   // admin preview
-	RuleName  string // delivery rule that triggered this send, if any
+	Test     bool   // admin preview
+	RuleName string // delivery rule that triggered this send, if any
+	// RuleID is set only when the rule's own timer fired the send. A manual
+	// send borrows a rule's styling but does not move its timer, and the
+	// overview tells the two apart by this id in the run detail.
+	RuleID    int64
 	ChannelID string
 }
 

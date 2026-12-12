@@ -1445,6 +1445,21 @@ func (mr *MockAdminMockRecorder) GetImage(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetImage", reflect.TypeOf((*MockAdmin)(nil).GetImage), ctx, id)
 }
 
+// GetOverview mocks base method.
+func (m *MockAdmin) GetOverview(ctx context.Context, tz string) (entity.Overview, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetOverview", ctx, tz)
+	ret0, _ := ret[0].(entity.Overview)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetOverview indicates an expected call of GetOverview.
+func (mr *MockAdminMockRecorder) GetOverview(ctx, tz any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOverview", reflect.TypeOf((*MockAdmin)(nil).GetOverview), ctx, tz)
+}
+
 // GetRule mocks base method.
 func (m *MockAdmin) GetRule(ctx context.Context, id int64) (entity.DeliveryRule, error) {
 	m.ctrl.T.Helper()

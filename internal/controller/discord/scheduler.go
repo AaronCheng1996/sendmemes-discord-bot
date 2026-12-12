@@ -294,7 +294,7 @@ func (b *Bot) fireScheduledRule(rule *entity.DeliveryRule, firedAt time.Time) {
 	// doScheduledSend logs and records its own failure; a timer has nobody
 	// else to hand it to.
 	if _, err := b.doScheduledSend(
-		sendContext{RuleName: rule.Name, ChannelID: rule.ChannelID},
+		sendContext{RuleName: rule.Name, RuleID: rule.ID, ChannelID: rule.ChannelID},
 		rule.HistorySize, &style, rule.AlbumFilter, rule.Selection); err != nil {
 		b.vlog("schedule rule %d: send failed: %v", rule.ID, err)
 	}
@@ -319,6 +319,11 @@ func (b *Bot) doScheduledSend(sc sendContext, historySize int, style *entity.Mes
 	detail["album_scope"] = filter.Describe()
 	detail["selection"] = string(selection)
 	detail["channel_id"] = sc.ChannelID
+	if sc.RuleID != 0 {
+		// Ties the run to its rule even after a rename, and marks it as one
+		// the rule's timer fired (see sendContext.RuleID).
+		detail["rule_id"] = sc.RuleID
+	}
 
 	task := sc.RuleName
 	if task == "" {

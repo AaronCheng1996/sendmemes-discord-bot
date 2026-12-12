@@ -125,13 +125,18 @@ func (r *TaskRunsRepo) Complete(ctx context.Context, id int64, outcome entity.Ta
 	return run, nil
 }
 
-// applyTaskRunFilters narrows a listing to one source and/or status.
+// applyTaskRunFilters narrows a listing to one source and/or status, and to
+// the runs started since a given instant.
 func applyTaskRunFilters(b sq.SelectBuilder, q repo.TaskRunListQuery) sq.SelectBuilder {
 	if source := strings.TrimSpace(q.Source); source != "" {
 		b = b.Where(sq.Eq{"source": source})
 	}
 	if status := strings.TrimSpace(q.Status); status != "" {
 		b = b.Where(sq.Eq{"status": status})
+	}
+
+	if !q.Since.IsZero() {
+		b = b.Where(sq.GtOrEq{"started_at": q.Since})
 	}
 
 	return b

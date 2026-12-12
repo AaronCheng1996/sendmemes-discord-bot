@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/controller/restapi/v1/request"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/controller/restapi/v1/response"
@@ -547,6 +548,16 @@ func (r *V1) listTaskRuns(ctx *fiber.Ctx) error {
 	q := repo.TaskRunListQuery{
 		Source: strings.TrimSpace(ctx.Query("source")),
 		Status: strings.TrimSpace(ctx.Query("status")),
+	}
+	// since is optional; a malformed one is refused rather than ignored, as
+	// ignoring it would answer with runs the caller asked to leave out.
+	if raw := strings.TrimSpace(ctx.Query("since")); raw != "" {
+		since, perr := time.Parse(time.RFC3339, raw)
+		if perr != nil {
+			return errorResponse(ctx, http.StatusBadRequest, "since must be an RFC 3339 timestamp, e.g. 2026-12-12T00:00:00Z")
+		}
+
+		q.Since = since
 	}
 	items, total, err := r.a.ListTaskRuns(ctx.UserContext(), q, offset, limit)
 	if err != nil {

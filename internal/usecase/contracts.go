@@ -319,6 +319,14 @@ type (
 		// default UTC), two album rankings and the send-mode mix. Wraps
 		// entity.ErrInvalidTimeZone for a tz it cannot resolve.
 		GetStats(ctx context.Context, days int, tz string) (entity.StatsReport, error)
+		// GetOverview builds the dashboard's landing page in one call:
+		// today's sends in tz (done, failed and still to come before
+		// midnight), the albums the next scheduled send most likely picks,
+		// the last week's failed runs, health, library totals, a seven-day
+		// activity series and the newest sync events. tz is resolved as
+		// GetStats resolves it; wraps entity.ErrInvalidTimeZone for a tz it
+		// cannot resolve.
+		GetOverview(ctx context.Context, tz string) (entity.Overview, error)
 		// ListJobs returns the most recent background jobs, newest first.
 		ListJobs(ctx context.Context) []entity.Job
 		// TriggerScheduleNow queues a random album send to channelID (empty = first

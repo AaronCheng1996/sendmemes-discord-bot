@@ -172,3 +172,18 @@ func TestUpcomingNothing(t *testing.T) {
 		t.Fatalf("Upcoming(n=0) = %v, want none", got)
 	}
 }
+
+// Only a duration has a fixed interval; a cron schedule fires on the clock.
+func TestInterval(t *testing.T) {
+	t.Parallel()
+
+	if d, ok := Interval(mustParse(t, "90m")); !ok || d != 90*time.Minute {
+		t.Fatalf("Interval(90m) = %v, %v; want 1h30m, true", d, ok)
+	}
+
+	for _, s := range []string{"0 9 * * *", "@hourly", "*/5 * * * *"} {
+		if d, ok := Interval(mustParse(t, s)); ok || d != 0 {
+			t.Fatalf("Interval(%q) = %v, %v; want 0, false", s, d, ok)
+		}
+	}
+}
