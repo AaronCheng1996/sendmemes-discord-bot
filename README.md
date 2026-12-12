@@ -77,8 +77,8 @@ other options.
     Selection only changes the odds: the history window, the album filter and
     the missing-album exclusion still decide which albums are in the running,
     and the window still resets the same way.
-  - `new_album` / `new_files` — when a pCloud sync discovers a new album, or
-    new files in an existing album, post the new media to the rule's channel.
+  - `new_album` / `new_files` — when a sync discovers a new album, or new
+    files in an existing album, post the new media to the rule's channel.
   - `digest` — every `send_interval`, post a recap of what the library gained
     since the previous digest instead of an album (see [Digest rules](#digest-rules)).
 
@@ -117,10 +117,11 @@ other options.
   post still lands while you correct the setting. When a send fails for good, the
   bot says so in the channel instead of only the log — naming the album, and the
   file when it is down to one — at most one notice per channel per 30s.
-- **Full album posts** — the 📖 button under any album post (or `/full_album`) opens
-  a thread and posts every image in the album, 10 per message, in order. Files
-  too large for a single Discord message are the only ones skipped, and the
-  thread says which ones they were. Albums larger than
+- **Full album posts** — the 📖 button under a scheduled or test album post
+  (every mode except `Video`, whose posts carry no button), or `/full_album`,
+  opens a thread and posts every image in the album, 10 per message, in order.
+  Files too large for a single Discord message are the only ones skipped, and
+  the thread says which ones they were. Albums larger than
   `FULL_ALBUM_PAGE_THRESHOLD` (default 200) stop after `FULL_ALBUM_PAGE_SIZE`
   images (default 100) and close with a button that posts the next page, so a
   thousand-image album does not arrive all at once.
@@ -130,9 +131,9 @@ other options.
   only a video too large to upload falls back to a permanent pCloud public link.
   The first-ever import is suppressed to avoid flooding, and every discovery is
   also stored for the Activity page.
-- **Reaction feedback** — any non-bot reaction on a scheduled message
-  increments the album's `positive_rating` (in-memory map of the latest 200
-  message → album mappings). The bot auto-adds a 👍 to its own posts so the
+- **Reaction feedback** — any reaction other than the bot's own on a scheduled
+  message increments the album's `positive_rating` (in-memory map of the latest
+  200 message → album mappings). The bot auto-adds a 👍 to its own posts so the
   mechanic is discoverable; `/album_stats` lists the top 10 albums by rating.
 - **Media sync** — periodically walks the configured media source (pCloud or
   a local directory, see below) and reconciles albums, images, and videos
@@ -383,7 +384,7 @@ Title, body, footer and author share one placeholder set. These work everywhere:
 | `{rule}` / `{channel}` | Name of the delivery rule that sent this / the target channel |
 | `{date}` / `{time}` / `{datetime}` / `{weekday}` | `2006-01-02` / `15:04` / both / `Monday` |
 
-Album deliveries (scheduled sends, tests, `/album`) additionally get:
+Album deliveries (scheduled sends and test previews) additionally get:
 
 | Placeholder | Replaced with |
 |---|---|
@@ -425,7 +426,7 @@ defaults".
 | `title` | string | Headline for this album | all modes |
 | `use_embed` | bool | Force embed (`true`) or plain text (`false`); omit to inherit | all modes |
 | `nsfw` | bool | Prefixes attachment filenames with `SPOILER_`, so Discord blurs them | all modes |
-| `batch_size` | int | Images per message | `Random`, `Custom` (`Single` sends one by definition) |
+| `batch_size` | int | Images per message | `Random`, `Order`, `Custom` (`Single` and `Video` send one by definition) |
 | `ordered` | bool | Natural filename order instead of random | `Custom` |
 | `include_cover` | bool | `false` drops the cover from the batch | `Custom` |
 
@@ -455,9 +456,9 @@ Post a fixed, cover-less run of pages in filename order:
 ```
 
 `ordered` and `include_cover` are only read by the `Custom` send mode, so switch
-the album to `Custom` when you need them; `caption`, `nsfw` and `batch_size`
-apply in every mode. An album is the top style layer, so its `caption` and
-`title` win over the rule's.
+the album to `Custom` when you need them; `caption` and `nsfw` apply in every
+mode, and `batch_size` in every mode that sends a batch. An album is the top
+style layer, so its `caption` and `title` win over the rule's.
 
 ### Digest rules
 
