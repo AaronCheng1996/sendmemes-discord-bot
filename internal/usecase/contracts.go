@@ -253,6 +253,11 @@ type (
 		ListTaskRuns(ctx context.Context, q repo.TaskRunListQuery, offset, limit int) ([]entity.TaskRun, int, error)
 		// ListTaskRunSources returns the distinct sources that have reported runs.
 		ListTaskRunSources(ctx context.Context) ([]string, error)
+		// ListAuditLogs returns a page of the admin audit trail, newest first,
+		// plus its total.
+		ListAuditLogs(ctx context.Context, q repo.AuditLogListQuery, offset, limit int) ([]entity.AdminAuditLog, int, error)
+		// ListAuditActions returns the distinct actions the audit trail holds.
+		ListAuditActions(ctx context.Context) ([]string, error)
 		// HasIngestAPIKey reports whether the run-reporting endpoint has a
 		// credential in force. The key itself is never exposed.
 		HasIngestAPIKey(ctx context.Context) (bool, error)

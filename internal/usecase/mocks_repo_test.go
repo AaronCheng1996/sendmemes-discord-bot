@@ -856,6 +856,36 @@ func (m *MockAdminAuditRepo) EXPECT() *MockAdminAuditRepoMockRecorder {
 	return m.recorder
 }
 
+// Actions mocks base method.
+func (m *MockAdminAuditRepo) Actions(ctx context.Context) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Actions", ctx)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Actions indicates an expected call of Actions.
+func (mr *MockAdminAuditRepoMockRecorder) Actions(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Actions", reflect.TypeOf((*MockAdminAuditRepo)(nil).Actions), ctx)
+}
+
+// Count mocks base method.
+func (m *MockAdminAuditRepo) Count(ctx context.Context, q repo.AuditLogListQuery) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Count", ctx, q)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Count indicates an expected call of Count.
+func (mr *MockAdminAuditRepoMockRecorder) Count(ctx, q any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Count", reflect.TypeOf((*MockAdminAuditRepo)(nil).Count), ctx, q)
+}
+
 // Insert mocks base method.
 func (m *MockAdminAuditRepo) Insert(ctx context.Context, log entity.AdminAuditLog) error {
 	m.ctrl.T.Helper()
@@ -868,6 +898,21 @@ func (m *MockAdminAuditRepo) Insert(ctx context.Context, log entity.AdminAuditLo
 func (mr *MockAdminAuditRepoMockRecorder) Insert(ctx, log any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Insert", reflect.TypeOf((*MockAdminAuditRepo)(nil).Insert), ctx, log)
+}
+
+// List mocks base method.
+func (m *MockAdminAuditRepo) List(ctx context.Context, q repo.AuditLogListQuery, offset, limit int) ([]entity.AdminAuditLog, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List", ctx, q, offset, limit)
+	ret0, _ := ret[0].([]entity.AdminAuditLog)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// List indicates an expected call of List.
+func (mr *MockAdminAuditRepoMockRecorder) List(ctx, q, offset, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockAdminAuditRepo)(nil).List), ctx, q, offset, limit)
 }
 
 // MockSyncEventsRepo is a mock of SyncEventsRepo interface.

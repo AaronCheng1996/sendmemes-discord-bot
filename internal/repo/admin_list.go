@@ -23,6 +23,13 @@ type TaskRunListQuery struct {
 	Status string // running | succeeded | failed; empty = any
 }
 
+// AuditLogListQuery narrows an audit-log listing. The zero value returns every
+// entry, newest first.
+type AuditLogListQuery struct {
+	Action     string // exact match, e.g. "rule.update"; empty = any
+	TargetType string // exact match, e.g. "delivery_rule"; empty = any
+}
+
 // ImageAdminListQuery drives filtered/sorted admin image listing.
 // AlbumScopeID > 0 restricts to that album (same as historical album_id query param).
 // Zero value hides soft-deleted rows.

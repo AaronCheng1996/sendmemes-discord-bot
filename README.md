@@ -492,7 +492,10 @@ apply in every mode. An album is the top style layer, so its `caption` and
   missing album's files anyway); the run counts come from `task_runs`, so days
   older than its 30-day retention read 0
 - Audit trail in `admin_audit_logs` (actor from `X-Admin-Actor`, otherwise
-  `api_key`)
+  `api_key`), readable at `GET /audit-logs?offset=0&limit=50&action=&target_type=`
+  (the paginated envelope, newest first; `metadata` is always an object) and
+  `GET /audit-logs/actions` (`{"actions": [...]}`, the distinct actions
+  recorded so far, for the filter)
 
 List endpoints return a paginated envelope and embed a resolved
 `preview_url` per row so the dashboard can render thumbnails without extra
@@ -702,7 +705,7 @@ web                     # the viewing site (git submodule)
   multiple scheduled rules should not share exclusion state.
 - Replace the `*` CORS allow-list with an explicit dashboard origin once a
   hosted UI URL is decided.
-- Audit-log retention / API surface (currently write-only).
+- Audit-log retention.
 
 ## License
 

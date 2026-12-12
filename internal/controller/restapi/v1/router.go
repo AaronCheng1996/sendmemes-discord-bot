@@ -57,5 +57,7 @@ func NewAdminRoutes(adminGroup fiber.Router, a usecase.Admin, l logger.Interface
 	adminGroup.Get("/task-runs/sources", r.listTaskRunSources)
 	adminGroup.Get("/system/status", r.getSystemStatus)
 	adminGroup.Get("/stats", r.getStats)
+	adminGroup.Get("/audit-logs", r.listAuditLogs)
+	adminGroup.Get("/audit-logs/actions", r.listAuditActions)
 	adminGroup.Get("/jobs", r.listJobs)
 }

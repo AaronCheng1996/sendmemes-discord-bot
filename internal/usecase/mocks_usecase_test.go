@@ -1341,6 +1341,37 @@ func (mr *MockAdminMockRecorder) ListAlbums(ctx, q, offset, limit any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAlbums", reflect.TypeOf((*MockAdmin)(nil).ListAlbums), ctx, q, offset, limit)
 }
 
+// ListAuditActions mocks base method.
+func (m *MockAdmin) ListAuditActions(ctx context.Context) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAuditActions", ctx)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAuditActions indicates an expected call of ListAuditActions.
+func (mr *MockAdminMockRecorder) ListAuditActions(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAuditActions", reflect.TypeOf((*MockAdmin)(nil).ListAuditActions), ctx)
+}
+
+// ListAuditLogs mocks base method.
+func (m *MockAdmin) ListAuditLogs(ctx context.Context, q repo.AuditLogListQuery, offset, limit int) ([]entity.AdminAuditLog, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAuditLogs", ctx, q, offset, limit)
+	ret0, _ := ret[0].([]entity.AdminAuditLog)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// ListAuditLogs indicates an expected call of ListAuditLogs.
+func (mr *MockAdminMockRecorder) ListAuditLogs(ctx, q, offset, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAuditLogs", reflect.TypeOf((*MockAdmin)(nil).ListAuditLogs), ctx, q, offset, limit)
+}
+
 // ListImages mocks base method.
 func (m *MockAdmin) ListImages(ctx context.Context, q repo.ImageAdminListQuery, offset, limit int) ([]entity.Image, int, error) {
 	m.ctrl.T.Helper()

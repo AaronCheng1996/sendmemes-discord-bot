@@ -189,6 +189,13 @@ type (
 	// AdminAuditRepo stores admin action audit logs.
 	AdminAuditRepo interface {
 		Insert(ctx context.Context, log entity.AdminAuditLog) error
+		// List returns entries newest first. Metadata is never nil: an entry
+		// recorded without any reads back as an empty object.
+		List(ctx context.Context, q AuditLogListQuery, offset, limit int) ([]entity.AdminAuditLog, error)
+		Count(ctx context.Context, q AuditLogListQuery) (int, error)
+		// Actions returns the distinct actions recorded so far, sorted, so the
+		// dashboard filter does not have to hardcode them.
+		Actions(ctx context.Context) ([]string, error)
 	}
 
 	// SyncEventsRepo stores per-album discovery events from pCloud sync runs.
