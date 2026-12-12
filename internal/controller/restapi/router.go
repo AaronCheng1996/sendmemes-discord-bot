@@ -18,7 +18,8 @@ import (
 // NewRouter -.
 func NewRouter(
 	app *fiber.App, cfg *config.Config, a usecase.Admin, viewer usecase.Viewer,
-	runs usecase.TaskRuns, settings usecase.AppSettings, alerts usecase.Alerts, l logger.Interface,
+	runs usecase.TaskRuns, settings usecase.AppSettings, alerts usecase.Alerts, imageText usecase.ImageText,
+	l logger.Interface,
 ) {
 	// Options
 	app.Use(cors.New(cors.Config{
@@ -54,6 +55,7 @@ func NewRouter(
 		adminGroup := apiV1Group.Group("/admin", middleware.AdminAPIKey(cfg.Admin.APIKey))
 		v1.NewAdminRoutes(adminGroup, a, l)
 		v1.NewAlertRoutes(adminGroup, alerts, a, l)
+		v1.NewImageTextAdminRoutes(adminGroup, imageText, l)
 
 		// The viewer must be registered before the ingest group below. That
 		// group's key check is mounted on the bare /v1 prefix, and Fiber runs a
@@ -61,11 +63,15 @@ func NewRouter(
 		// route added later would demand the ingest key too.
 		viewerGroup := apiV1Group.Group("/viewer")
 		v1.NewViewerMediaRoute(viewerGroup, viewer, l) // signed URLs, no key
-		v1.NewViewerRoutes(viewerGroup.Group("", middleware.ViewerAPIKey(cfg.Viewer.APIKey)), viewer, l)
+		viewerKeyed := viewerGroup.Group("", middleware.ViewerAPIKey(cfg.Viewer.APIKey))
+		v1.NewViewerRoutes(viewerKeyed, viewer, l)
+		v1.NewImageTextViewerRoutes(viewerKeyed, imageText, l)
 
-		// Separate credential, and nothing but the run log behind it. Resolved
-		// per request so rotating it from the dashboard needs no restart.
+		// Separate credential, and nothing behind it but the run log and the
+		// OCR sidecar's work queue. Resolved per request so rotating it from
+		// the dashboard needs no restart.
 		ingestGroup := apiV1Group.Group("", middleware.IngestAPIKey(settings.GetIngestAPIKey))
 		v1.NewIngestRoutes(ingestGroup, runs, l)
+		v1.NewImageTextIngestRoutes(ingestGroup, imageText, l)
 	}
 }

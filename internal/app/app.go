@@ -22,6 +22,7 @@ import (
 	appsettingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/appsettings"
 	digestuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/digest"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/images"
+	imagetextuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/imagetext"
 	jobsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/jobs"
 	rulesuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/rules"
 	syncuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/sync"
@@ -54,6 +55,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	digestRepo := persistent.NewDigestRepo(pg)
 	systemRepo := persistent.NewSystemRepo(pg)
 	statsRepo := persistent.NewStatsRepo(pg)
+	imageTextsRepo := persistent.NewImageTextsRepo(pg)
 
 	// Operator alerts come first: the media source and the run log both
 	// report to them. The bot is attached as their poster once it exists.
@@ -102,6 +104,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	jobsManager := jobsuc.New()
 	viewerUseCase := vieweruc.New(albumsRepo, imagesRepo, imagesUseCase, mediaSource,
 		vieweruc.NewSigner(cfg.Viewer.APIKey, vieweruc.DefaultMediaURLWindow))
+	imageTextUseCase := imagetextuc.New(imageTextsRepo, imagesRepo, mediaSource, taskRunsRepo, adminAuditRepo)
 	adminUseCase := adminuc.New(albumsRepo, imagesRepo, imagesUseCase, rulesUseCase, appSettingsUseCase, adminAuditRepo, syncEventsRepo, taskRunsUseCase, systemRepo, statsRepo, discordBot, jobsManager, defaultSendMode,
 		adminuc.WithAlerts(alertsUseCase))
 
@@ -111,7 +114,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		httpserver.Prefork(cfg.HTTP.UsePreforkMode),
 		httpserver.WriteTimeout(cfg.HTTP.WriteTimeout),
 	)
-	restapi.NewRouter(httpServer.App, cfg, adminUseCase, viewerUseCase, taskRunsUseCase, appSettingsUseCase, alertsUseCase, l)
+	restapi.NewRouter(httpServer.App, cfg, adminUseCase, viewerUseCase, taskRunsUseCase, appSettingsUseCase, alertsUseCase, imageTextUseCase, l)
 	httpServer.Start()
 
 	// Waiting signal

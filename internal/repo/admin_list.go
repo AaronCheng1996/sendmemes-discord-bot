@@ -41,7 +41,7 @@ type ImageAdminListQuery struct {
 	AlbumScopeID int
 	SortBy       string // id | album_id | url | source | guild_id | file_id
 	SortAsc      bool
-	FilterCol    string // empty = none | all | id | album_id | url | source | guild_id | file_id
+	FilterCol    string // empty = none | all | id | album_id | url | source | guild_id | file_id | text
 	FilterQ      string
 	// IncludeDeleted brings back rows a sync soft-deleted because the source no
 	// longer lists the file. Hidden by default, like missing albums.

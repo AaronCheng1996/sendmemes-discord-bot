@@ -60,6 +60,21 @@ type fakeSettings struct{ usecase.AppSettings }
 
 func (fakeSettings) GetIngestAPIKey(context.Context) (string, error) { return "ingest-key", nil }
 
+// fakeImageText answers the three routes the key tests below call.
+type fakeImageText struct{ usecase.ImageText }
+
+func (fakeImageText) Search(_ context.Context, q string, _, _ int) ([]entity.ImageTextHit, int, error) {
+	return []entity.ImageTextHit{{ImageID: 7, AlbumID: 1, Text: q}}, 1, nil
+}
+
+func (fakeImageText) Pending(context.Context, int) ([]entity.PendingImageText, int, error) {
+	return []entity.PendingImageText{{ImageID: 7, Name: "a.png"}}, 1, nil
+}
+
+func (fakeImageText) Status(context.Context) (entity.ImageTextStatus, error) {
+	return entity.ImageTextStatus{Images: 1}, nil
+}
+
 func viewerTestApp(t *testing.T) *fiber.App {
 	t.Helper()
 	app := fiber.New()
@@ -67,7 +82,7 @@ func viewerTestApp(t *testing.T) *fiber.App {
 	cfg.Admin.APIKey = "admin-key"
 	cfg.Viewer.APIKey = "viewer-key"
 	cfg.Metrics.Enabled = false
-	NewRouter(app, cfg, nil, fakeViewer{}, nil, fakeSettings{}, nil, logger.New("error"))
+	NewRouter(app, cfg, nil, fakeViewer{}, nil, fakeSettings{}, nil, fakeImageText{}, logger.New("error"))
 	return app
 }
 
@@ -178,4 +193,37 @@ func TestOtherGroupsStillGuarded(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, "/v1/admin/albums", http.NoBody)
 	req.Header.Set("X-Viewer-Key", "viewer-key")
 	require.Equal(t, http.StatusUnauthorized, do(t, app, req).status)
+}
+
+// The three image-text audiences each get their own key and nobody else's:
+// the viewer searches, the OCR sidecar works the queue, the dashboard watches.
+func TestImageTextRoutesEachNeedTheirOwnKey(t *testing.T) {
+	t.Parallel()
+	app := viewerTestApp(t)
+
+	cases := []struct {
+		path, header, key string
+	}{
+		{"/v1/viewer/search?q=hi", "X-Viewer-Key", "viewer-key"},
+		{"/v1/image-text/pending", "X-Ingest-Key", "ingest-key"},
+		{"/v1/admin/image-text/status", "X-Admin-Key", "admin-key"},
+	}
+	keys := []string{"viewer-key", "ingest-key", "admin-key"}
+
+	for _, c := range cases {
+		req := httptest.NewRequest(http.MethodGet, c.path, http.NoBody)
+		req.Header.Set(c.header, c.key)
+		res := do(t, app, req)
+		require.Equal(t, http.StatusOK, res.status, "%s: %s", c.path, res.body)
+
+		for _, other := range keys {
+			if other == c.key {
+				continue
+			}
+
+			req := httptest.NewRequest(http.MethodGet, c.path, http.NoBody)
+			req.Header.Set(c.header, other)
+			require.Equal(t, http.StatusUnauthorized, do(t, app, req).status, "%s with %s", c.path, other)
+		}
+	}
 }

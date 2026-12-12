@@ -1031,6 +1031,152 @@ func (mr *MockAdminRuntimeMockRecorder) TriggerSyncNow(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TriggerSyncNow", reflect.TypeOf((*MockAdminRuntime)(nil).TriggerSyncNow), ctx)
 }
 
+// MockImageText is a mock of ImageText interface.
+type MockImageText struct {
+	ctrl     *gomock.Controller
+	recorder *MockImageTextMockRecorder
+	isgomock struct{}
+}
+
+// MockImageTextMockRecorder is the mock recorder for MockImageText.
+type MockImageTextMockRecorder struct {
+	mock *MockImageText
+}
+
+// NewMockImageText creates a new mock instance.
+func NewMockImageText(ctrl *gomock.Controller) *MockImageText {
+	mock := &MockImageText{ctrl: ctrl}
+	mock.recorder = &MockImageTextMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockImageText) EXPECT() *MockImageTextMockRecorder {
+	return m.recorder
+}
+
+// Correct mocks base method.
+func (m *MockImageText) Correct(ctx context.Context, actor string, imageID int, text string) (entity.ImageText, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Correct", ctx, actor, imageID, text)
+	ret0, _ := ret[0].(entity.ImageText)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Correct indicates an expected call of Correct.
+func (mr *MockImageTextMockRecorder) Correct(ctx, actor, imageID, text any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Correct", reflect.TypeOf((*MockImageText)(nil).Correct), ctx, actor, imageID, text)
+}
+
+// Get mocks base method.
+func (m *MockImageText) Get(ctx context.Context, imageID int) (entity.ImageText, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, imageID)
+	ret0, _ := ret[0].(entity.ImageText)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockImageTextMockRecorder) Get(ctx, imageID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockImageText)(nil).Get), ctx, imageID)
+}
+
+// OpenMedia mocks base method.
+func (m *MockImageText) OpenMedia(ctx context.Context, imageID int) (repo.MediaStream, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OpenMedia", ctx, imageID)
+	ret0, _ := ret[0].(repo.MediaStream)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// OpenMedia indicates an expected call of OpenMedia.
+func (mr *MockImageTextMockRecorder) OpenMedia(ctx, imageID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OpenMedia", reflect.TypeOf((*MockImageText)(nil).OpenMedia), ctx, imageID)
+}
+
+// Pending mocks base method.
+func (m *MockImageText) Pending(ctx context.Context, limit int) ([]entity.PendingImageText, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Pending", ctx, limit)
+	ret0, _ := ret[0].([]entity.PendingImageText)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Pending indicates an expected call of Pending.
+func (mr *MockImageTextMockRecorder) Pending(ctx, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Pending", reflect.TypeOf((*MockImageText)(nil).Pending), ctx, limit)
+}
+
+// Reset mocks base method.
+func (m *MockImageText) Reset(ctx context.Context, actor string, failedOnly bool) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Reset", ctx, actor, failedOnly)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Reset indicates an expected call of Reset.
+func (mr *MockImageTextMockRecorder) Reset(ctx, actor, failedOnly any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reset", reflect.TypeOf((*MockImageText)(nil).Reset), ctx, actor, failedOnly)
+}
+
+// Save mocks base method.
+func (m *MockImageText) Save(ctx context.Context, imageID int, t *entity.ImageText) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Save", ctx, imageID, t)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Save indicates an expected call of Save.
+func (mr *MockImageTextMockRecorder) Save(ctx, imageID, t any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockImageText)(nil).Save), ctx, imageID, t)
+}
+
+// Search mocks base method.
+func (m *MockImageText) Search(ctx context.Context, query string, offset, limit int) ([]entity.ImageTextHit, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Search", ctx, query, offset, limit)
+	ret0, _ := ret[0].([]entity.ImageTextHit)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Search indicates an expected call of Search.
+func (mr *MockImageTextMockRecorder) Search(ctx, query, offset, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Search", reflect.TypeOf((*MockImageText)(nil).Search), ctx, query, offset, limit)
+}
+
+// Status mocks base method.
+func (m *MockImageText) Status(ctx context.Context) (entity.ImageTextStatus, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Status", ctx)
+	ret0, _ := ret[0].(entity.ImageTextStatus)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Status indicates an expected call of Status.
+func (mr *MockImageTextMockRecorder) Status(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Status", reflect.TypeOf((*MockImageText)(nil).Status), ctx)
+}
+
 // MockTaskRuns is a mock of TaskRuns interface.
 type MockTaskRuns struct {
 	ctrl     *gomock.Controller

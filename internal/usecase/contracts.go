@@ -199,6 +199,30 @@ type (
 		GetDiscordStatus(ctx context.Context) (connected bool, user string)
 	}
 
+	// ImageText makes pictures searchable by the words in them. The OCR
+	// sidecar feeds it over the ingest API (Pending, OpenMedia, Save); the
+	// dashboard and the viewer read it.
+	ImageText interface {
+		// Pending returns the next pictures to read and how many wait in all.
+		Pending(ctx context.Context, limit int) ([]entity.PendingImageText, int, error)
+		// OpenMedia streams a picture's original for the reader.
+		OpenMedia(ctx context.Context, imageID int) (repo.MediaStream, error)
+		// Save stores the reader's result; saved is false for a picture a
+		// person corrected, which is never overwritten.
+		Save(ctx context.Context, imageID int, t *entity.ImageText) (saved bool, err error)
+		// Status reports how far the reader has got, with its latest run.
+		Status(ctx context.Context) (entity.ImageTextStatus, error)
+		// Reset has the reader go over the failed pictures again, or every
+		// picture nobody corrected.
+		Reset(ctx context.Context, actor string, failedOnly bool) (int64, error)
+		// Get returns one picture's text.
+		Get(ctx context.Context, imageID int) (entity.ImageText, error)
+		// Correct replaces a picture's text with what a person typed.
+		Correct(ctx context.Context, actor string, imageID int, text string) (entity.ImageText, error)
+		// Search finds pictures in albums whose text contains query.
+		Search(ctx context.Context, query string, offset, limit int) ([]entity.ImageTextHit, int, error)
+	}
+
 	// TaskRuns records and reads the durable run log. Writes come from this
 	// process (scheduled sends, syncs) and from ingest clients such as the
 	// crawler; reads back the admin dashboard's System log page.

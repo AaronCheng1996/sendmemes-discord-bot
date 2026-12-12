@@ -113,6 +113,11 @@ func (r *ImagesRepo) applyImageAdminFilters(b sq.SelectBuilder, q repo.ImageAdmi
 		return b.Where("COALESCE(i.guild_id, '') ILIKE ?", pat)
 	case "file_id":
 		return b.Where("CAST(COALESCE(i.file_id, 0) AS TEXT) ILIKE ?", pat)
+	case "text":
+		// The text read off the picture, matched the way the viewer's search
+		// matches it.
+		return b.Where("EXISTS (SELECT 1 FROM image_texts t WHERE t.image_id = i.id AND t.search_text LIKE ?)",
+			escapeILikePattern(entity.NormalizeSearchText(raw)))
 	case "all":
 		return b.Where(imageOrFilterParts(pat))
 	default:

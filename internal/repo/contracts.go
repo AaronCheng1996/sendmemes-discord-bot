@@ -231,6 +231,30 @@ type (
 		PruneBefore(ctx context.Context, cutoff time.Time) (int64, error)
 	}
 
+	// ImageTextsRepo stores the text read off each picture. Only live pictures
+	// from a managed media source, in an album that is not missing, count: the
+	// queries below apply that filter themselves.
+	ImageTextsRepo interface {
+		// Pending returns up to limit pictures the reader has yet to read,
+		// newest first, and how many are waiting in all.
+		Pending(ctx context.Context, limit int) ([]entity.PendingImageText, int, error)
+		// Save upserts a reader's result, counting the attempt. A row a person
+		// corrected is left alone; saved reports whether the write happened.
+		Save(ctx context.Context, t *entity.ImageText) (saved bool, err error)
+		// SaveEdited stores text a person typed, marking the row edited.
+		SaveEdited(ctx context.Context, imageID int, text string) (entity.ImageText, error)
+		// Get returns one picture's row, or entity.ErrImageTextNotFound.
+		Get(ctx context.Context, imageID int) (entity.ImageText, error)
+		// Status counts how far the reader has got. LastRun is left nil.
+		Status(ctx context.Context) (entity.ImageTextStatus, error)
+		// Reset deletes rows so their pictures are read again: the failed ones
+		// only, or every row but the edited ones.
+		Reset(ctx context.Context, failedOnly bool) (int64, error)
+		// Search returns pictures whose search_text contains the normalised
+		// query, newest first, and the total number of matches.
+		Search(ctx context.Context, normalizedQuery string, offset, limit int) ([]entity.ImageTextHit, int, error)
+	}
+
 	// SystemRepo provides system-level checks.
 	SystemRepo interface {
 		Ping(ctx context.Context) error

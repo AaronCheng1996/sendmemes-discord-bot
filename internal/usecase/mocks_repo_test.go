@@ -1128,6 +1128,137 @@ func (mr *MockTaskRunsRepoMockRecorder) Sources(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Sources", reflect.TypeOf((*MockTaskRunsRepo)(nil).Sources), ctx)
 }
 
+// MockImageTextsRepo is a mock of ImageTextsRepo interface.
+type MockImageTextsRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockImageTextsRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockImageTextsRepoMockRecorder is the mock recorder for MockImageTextsRepo.
+type MockImageTextsRepoMockRecorder struct {
+	mock *MockImageTextsRepo
+}
+
+// NewMockImageTextsRepo creates a new mock instance.
+func NewMockImageTextsRepo(ctrl *gomock.Controller) *MockImageTextsRepo {
+	mock := &MockImageTextsRepo{ctrl: ctrl}
+	mock.recorder = &MockImageTextsRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockImageTextsRepo) EXPECT() *MockImageTextsRepoMockRecorder {
+	return m.recorder
+}
+
+// Get mocks base method.
+func (m *MockImageTextsRepo) Get(ctx context.Context, imageID int) (entity.ImageText, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, imageID)
+	ret0, _ := ret[0].(entity.ImageText)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockImageTextsRepoMockRecorder) Get(ctx, imageID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockImageTextsRepo)(nil).Get), ctx, imageID)
+}
+
+// Pending mocks base method.
+func (m *MockImageTextsRepo) Pending(ctx context.Context, limit int) ([]entity.PendingImageText, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Pending", ctx, limit)
+	ret0, _ := ret[0].([]entity.PendingImageText)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Pending indicates an expected call of Pending.
+func (mr *MockImageTextsRepoMockRecorder) Pending(ctx, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Pending", reflect.TypeOf((*MockImageTextsRepo)(nil).Pending), ctx, limit)
+}
+
+// Reset mocks base method.
+func (m *MockImageTextsRepo) Reset(ctx context.Context, failedOnly bool) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Reset", ctx, failedOnly)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Reset indicates an expected call of Reset.
+func (mr *MockImageTextsRepoMockRecorder) Reset(ctx, failedOnly any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reset", reflect.TypeOf((*MockImageTextsRepo)(nil).Reset), ctx, failedOnly)
+}
+
+// Save mocks base method.
+func (m *MockImageTextsRepo) Save(ctx context.Context, t *entity.ImageText) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Save", ctx, t)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Save indicates an expected call of Save.
+func (mr *MockImageTextsRepoMockRecorder) Save(ctx, t any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockImageTextsRepo)(nil).Save), ctx, t)
+}
+
+// SaveEdited mocks base method.
+func (m *MockImageTextsRepo) SaveEdited(ctx context.Context, imageID int, text string) (entity.ImageText, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveEdited", ctx, imageID, text)
+	ret0, _ := ret[0].(entity.ImageText)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SaveEdited indicates an expected call of SaveEdited.
+func (mr *MockImageTextsRepoMockRecorder) SaveEdited(ctx, imageID, text any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveEdited", reflect.TypeOf((*MockImageTextsRepo)(nil).SaveEdited), ctx, imageID, text)
+}
+
+// Search mocks base method.
+func (m *MockImageTextsRepo) Search(ctx context.Context, normalizedQuery string, offset, limit int) ([]entity.ImageTextHit, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Search", ctx, normalizedQuery, offset, limit)
+	ret0, _ := ret[0].([]entity.ImageTextHit)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Search indicates an expected call of Search.
+func (mr *MockImageTextsRepoMockRecorder) Search(ctx, normalizedQuery, offset, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Search", reflect.TypeOf((*MockImageTextsRepo)(nil).Search), ctx, normalizedQuery, offset, limit)
+}
+
+// Status mocks base method.
+func (m *MockImageTextsRepo) Status(ctx context.Context) (entity.ImageTextStatus, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Status", ctx)
+	ret0, _ := ret[0].(entity.ImageTextStatus)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Status indicates an expected call of Status.
+func (mr *MockImageTextsRepoMockRecorder) Status(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Status", reflect.TypeOf((*MockImageTextsRepo)(nil).Status), ctx)
+}
+
 // MockSystemRepo is a mock of SystemRepo interface.
 type MockSystemRepo struct {
 	ctrl     *gomock.Controller
