@@ -110,7 +110,8 @@ func (b *Bot) doSync() {
 // recordSyncRun writes one row to the durable run log describing a sync,
 // whichever way it was started. The counts it keeps are the ones nobody can
 // reconstruct from the albums table afterwards: what this particular run found,
-// retired and renamed.
+// retired and renamed. It also raises or resolves the empty-scan alert (see
+// alertSyncScan), since that is decided by the same report.
 func (b *Bot) recordSyncRun(ctx context.Context, trigger string, started time.Time, report *entity.SyncReport, runErr error) {
 	newImages, newVideos := 0, 0
 	for i := range report.Events {
@@ -232,7 +233,7 @@ func (b *Bot) reconcileScheduledRules(running map[int64]scheduledHandle) {
 			if h.sig == sig {
 				continue // unchanged
 			}
-			h.cancel() // interval/channel changed — restart
+			h.cancel() // the rule was edited — restart
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		running[rule.ID] = scheduledHandle{cancel: cancel, sig: sig}

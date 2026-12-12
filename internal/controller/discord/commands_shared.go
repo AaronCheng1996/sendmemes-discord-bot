@@ -12,8 +12,8 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
-// sendAlbumToChannel downloads imgs with pool fitting and sends to channel.
-// Returns the sent Discord message (nil on failure) so callers can track it.
+// sendAlbumToChannel downloads imgs with pool fitting and sends to channel. A
+// failure is reported in the channel, so there is nothing to return.
 func (b *Bot) sendAlbumToChannel(ctx context.Context, s *discordgo.Session, channelID, caption string, imgs []entity.Image) {
 	files, err := b.downloadAndFit(ctx, channelID, imgs)
 	if err != nil {

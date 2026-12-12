@@ -125,8 +125,8 @@ func (b *Bot) resolveThumbURL(ctx context.Context, imgs []entity.Image) string {
 
 // deliverRandom sends a size-fitted batch of random images (cover-first) with a
 // "Full album" button that expands the whole album into a thread on demand.
-// cfg.BatchSize overrides the batch/pool size and cfg.Caption/cfg.NSFW apply as
-// usual (see effectiveCaptionTemplate/applySpoiler).
+// cfg.BatchSize overrides the batch/pool size; cfg.Caption arrives through the
+// album's style layer (see deliverAlbum) and cfg.NSFW through applySpoiler.
 func (b *Bot) deliverRandom(ctx context.Context, channelID string, album entity.Album, sc sendContext, style entity.MessageStyle, cfg entity.AlbumSendConfig) *discordgo.Message {
 	batchSize := batchSizeOrDefault(cfg, albumBatchSize)
 	imgs, err := b.imagesUC.GetAlbumBatch(ctx, album, batchSize*2)

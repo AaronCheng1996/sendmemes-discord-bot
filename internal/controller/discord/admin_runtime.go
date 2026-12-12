@@ -109,7 +109,7 @@ func (b *Bot) pickTestAlbum(ctx context.Context, albumID int, rule *entity.Deliv
 	return b.imagesUC.GetScheduledAlbum(ctx, rule.HistorySize, rule.AlbumFilter, rule.Selection)
 }
 
-// TriggerSyncNow runs a pCloud sync immediately and posts notifications.
+// TriggerSyncNow runs a media sync immediately and posts notifications.
 func (b *Bot) TriggerSyncNow(ctx context.Context) (entity.SyncReport, error) {
 	started := time.Now().UTC()
 	report, err := b.syncUC.SyncImages(ctx)
