@@ -26,3 +26,6 @@ coverage.txt
 
 # Local scratchpad / dev notes
 tmp/
+
+# Database dumps written by the backup service (BACKUP_DIR)
+backups/

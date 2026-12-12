@@ -650,6 +650,54 @@ against an already-running external Postgres + reverse-proxy network (the
 author's own homelab layout) instead of the self-contained stack above; most
 people should stick with the default `docker-compose.yml`.
 
+## Backups
+
+Both compose files run a `backup` service (`postgres:15-alpine`) that dumps the
+database once a day with `pg_dump -Fc` to
+`${BACKUP_DIR:-./backups}/sendmemes-<YYYYMMDD-HHMMSS>.dump` and prunes dumps
+older than `BACKUP_KEEP_DAYS`. Pruning happens only after a good dump, so a run
+of failures never eats the last good copies. Its script is inline in the
+compose file; there is nothing else to deploy.
+
+| Variable | Default | |
+|---|---|---|
+| `BACKUP_TIME` | `04:00` | When to dump, `HH:MM` in the container's `TZ` |
+| `TZ` | `Asia/Taipei` | Time zone of `BACKUP_TIME` and of the file names |
+| `BACKUP_KEEP_DAYS` | `14` | Dumps older than this are deleted |
+| `BACKUP_DIR` | `./backups` | Host folder the dumps land in (bind mount) |
+| `BACKUP_INGEST_KEY` | `INGEST_API_KEY` | Key used to report runs; set it if the ingest key was rotated on the dashboard |
+| `BACKUP_REPORT_URL` | the bot's `/v1/runs` | Where runs are reported |
+
+Every run is reported to the run log as source `backup`, task `daily` (file
+name, size and pruned count in its detail), so it shows on the Logs page and a
+failed one raises an [operator alert](#operator-alerts). Without an ingest key
+the backup still runs, it just is not reported.
+
+Run one now, outside the schedule:
+
+```sh
+docker compose exec backup backup-now
+```
+
+**Restoring.** Stop the bot so nothing writes while the data is replaced, then
+restore into the existing database from inside the backup container (it has
+the client tools and the credentials):
+
+```sh
+docker compose stop app
+docker compose exec backup sh -c \
+  'pg_restore --clean --if-exists --no-owner -d "$PGDATABASE" /backups/sendmemes-20261212-040000.dump'
+docker compose start app
+```
+
+`--clean --if-exists` drops each object before recreating it, so the database
+ends up exactly as dumped, migration version included; the bot applies any
+newer migrations when it starts. For `docker-compose.external-db.yml` add
+`-f docker-compose.external-db.yml` to each command. A dump also restores into
+an empty database (`createdb` first) to inspect it without touching the live
+one. Keep the backup image's major version at or above the server's — pg_dump
+refuses to dump a newer server.
+
 ## Database migrations
 
 `migrations/` holds incremental, ordered SQL files
