@@ -243,9 +243,9 @@ type (
 		// Library counts albums (live and missing) and files (live ones by
 		// kind with their bytes, and the soft-deleted ones).
 		Library(ctx context.Context) (entity.LibraryTotals, error)
-		// Folders groups live albums and their live files by the first
-		// segment of source_path (entity.StatsFolderNone when there is none),
-		// most files first.
+		// Folders totals live albums and their live files per album
+		// folder path (source_path with its slashes trimmed;
+		// entity.StatsFolderNone when there is none).
 		Folders(ctx context.Context) ([]entity.FolderStats, error)
 		// Daily buckets live files created, and task runs started, at or
 		// after since by calendar date in tz (an IANA zone name), oldest

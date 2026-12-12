@@ -21,8 +21,10 @@ type StatsReport struct {
 	TZ   string `json:"tz"`
 
 	Library LibraryTotals `json:"library"`
-	// Folders groups live albums by the first segment of their source path,
-	// largest first.
+	// Folders groups live albums by folder, largest first, at the shallowest
+	// level of their source paths that splits the library in two or more:
+	// the configured roots when there are several, the folders inside the
+	// root when there is one.
 	Folders []FolderStats `json:"folders"`
 	// Daily has exactly Days entries, oldest first, ending today in TZ.
 	Daily []DailyStats `json:"daily"`
@@ -49,7 +51,7 @@ type LibraryTotals struct {
 	DeletedFiles int `json:"deleted_files"`
 }
 
-// FolderStats is one top-level folder's share of the library.
+// FolderStats is one folder's share of the library.
 type FolderStats struct {
 	Path   string `json:"path"`
 	Albums int    `json:"albums"`

@@ -32,7 +32,7 @@ const liveAlbums = "missing_since IS NULL"
 // statsFolderExpr is an album's top-level folder: the first segment of its
 // source path, slashes trimmed, or StatsFolderNone for an album no sync has
 // recorded a path for.
-const statsFolderExpr = "COALESCE(NULLIF(split_part(btrim(COALESCE(a.source_path, ''), '/'), '/', 1), ''), ?)"
+const statsFolderExpr = "COALESCE(NULLIF(btrim(COALESCE(a.source_path, ''), '/'), ''), ?)"
 
 // Library counts albums and files in one round trip.
 func (r *StatsRepo) Library(ctx context.Context) (entity.LibraryTotals, error) {
@@ -60,9 +60,10 @@ func (r *StatsRepo) Library(ctx context.Context) (entity.LibraryTotals, error) {
 	return t, nil
 }
 
-// Folders groups live albums by top-level folder. The join keeps an album
-// with no live files (it still counts as an album) and drops deleted files
-// before they can be counted.
+// Folders totals live albums and their live files per album folder path. The
+// use case rolls those paths up to the level worth charting. The join keeps an
+// album with no live files (it still counts as an album) and drops deleted
+// files before they can be counted.
 func (r *StatsRepo) Folders(ctx context.Context) ([]entity.FolderStats, error) {
 	sql, args, err := r.Builder.
 		Select().

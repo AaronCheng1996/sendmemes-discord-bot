@@ -130,3 +130,69 @@ func TestGetStatsRepoError(t *testing.T) {
 	_, err := uc.GetStats(context.Background(), 30, "UTC")
 	require.ErrorIs(t, err, errBoom)
 }
+
+func TestGetStatsRollsFoldersUpToTheFirstLevelThatSplits(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		rows []entity.FolderStats
+		want []entity.FolderStats
+	}{
+		{
+			name: "several roots: one group per root",
+			rows: []entity.FolderStats{
+				{Path: "梗圖/Vtuber", Albums: 1, Images: 500, Videos: 20, Bytes: 3},
+				{Path: "梗圖/動漫遊戲/麥塊", Albums: 1, Images: 60, Videos: 8, Bytes: 1},
+				{Path: "麥塊/城堡", Albums: 1, Images: 30, Videos: 1, Bytes: 1},
+			},
+			want: []entity.FolderStats{
+				{Path: "梗圖", Albums: 2, Images: 560, Videos: 28, Bytes: 4},
+				{Path: "麥塊", Albums: 1, Images: 30, Videos: 1, Bytes: 1},
+			},
+		},
+		{
+			name: "one root: the folders inside it, unknown paths apart",
+			rows: []entity.FolderStats{
+				{Path: "Album/Game/a", Albums: 1, Images: 10},
+				{Path: "Album/Game/b", Albums: 1, Images: 5},
+				{Path: "Album/Crawler/c", Albums: 1, Images: 40},
+				{Path: entity.StatsFolderNone, Albums: 2, Images: 1},
+			},
+			want: []entity.FolderStats{
+				{Path: "Album/Crawler", Albums: 1, Images: 40},
+				{Path: "Album/Game", Albums: 2, Images: 15},
+				{Path: entity.StatsFolderNone, Albums: 2, Images: 1},
+			},
+		},
+		{
+			name: "albums straight under one root: one group per album",
+			rows: []entity.FolderStats{
+				{Path: "media/日常", Albums: 1, Images: 3},
+				{Path: "media/美食", Albums: 1, Images: 3},
+			},
+			want: []entity.FolderStats{
+				{Path: "media/日常", Albums: 1, Images: 3},
+				{Path: "media/美食", Albums: 1, Images: 3},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			uc, m := adminUseCase(t)
+			m.stats.EXPECT().Library(gomock.Any()).Return(entity.LibraryTotals{}, nil)
+			m.stats.EXPECT().Folders(gomock.Any()).Return(tt.rows, nil)
+			m.stats.EXPECT().Daily(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
+			m.stats.EXPECT().TopRated(gomock.Any(), 10).Return([]entity.AlbumStat{}, nil)
+			m.stats.EXPECT().LeastRecentlySent(gomock.Any(), 10).Return([]entity.AlbumStat{}, nil)
+			m.stats.EXPECT().SendModes(gomock.Any()).Return(map[string]int{}, nil)
+
+			got, err := uc.GetStats(context.Background(), 1, "UTC")
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got.Folders)
+		})
+	}
+}

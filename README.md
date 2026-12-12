@@ -481,8 +481,10 @@ apply in every mode. An album is the top style layer, so its `caption` and
   count + next scheduled run + last sync time + album/image/video counts) at
   `/system/status`
 - Library stats (`GET /stats?days=30&tz=Asia/Taipei`) — the dashboard's
-  statistics page in one call: library totals, per-top-level-folder totals
-  (the first segment of the album's source path, `(none)` when unknown),
+  statistics page in one call: library totals, per-folder totals grouped at
+  the shallowest level of the albums' source paths that splits the library in
+  two or more (one group per root with several roots, the folders inside the
+  root with one; `(none)` for albums with no recorded path),
   a zero-filled `daily` series of `days` entries (1–365, default 30) ending
   today in `tz` (an IANA zone, default UTC; anything else is a `400`) with new
   images and videos, successful scheduled sends, sync runs and failed runs,

@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	_ "time/tzdata" // the release image is FROM scratch: no zoneinfo on disk
@@ -85,9 +86,12 @@ func (uc *UseCase) GetStats(ctx context.Context, days int, tz string) (entity.St
 		return entity.StatsReport{}, err
 	}
 
-	if out.Folders, err = uc.stats.Folders(ctx); err != nil {
+	folders, err := uc.stats.Folders(ctx)
+	if err != nil {
 		return entity.StatsReport{}, err
 	}
+
+	out.Folders = rollUpFolders(folders)
 
 	sparse, err := uc.stats.Daily(ctx, since, loc.String())
 	if err != nil {
@@ -150,4 +154,87 @@ func fillSendModes(counts map[string]int) map[string]int {
 	}
 
 	return out
+}
+
+// rollUpFolders groups per-album folder rows at the shallowest depth of their
+// paths that yields more than one group. Every source path starts with the
+// walked root's own name, so with a single root the first segment is the same
+// for every album and a chart of it would be one bar.
+func rollUpFolders(rows []entity.FolderStats) []entity.FolderStats {
+	split := make([][]string, len(rows))
+
+	for i, r := range rows {
+		if r.Path != entity.StatsFolderNone {
+			split[i] = strings.Split(r.Path, "/")
+		}
+	}
+
+	key := func(i, depth int) string {
+		if split[i] == nil {
+			return entity.StatsFolderNone
+		}
+
+		return strings.Join(split[i][:min(depth, len(split[i]))], "/")
+	}
+
+	depth := splittingDepth(split)
+	index := map[string]int{}
+	out := make([]entity.FolderStats, 0, len(rows))
+
+	for i, r := range rows {
+		k := key(i, depth)
+
+		at, ok := index[k]
+		if !ok {
+			at = len(out)
+			index[k] = at
+			out = append(out, entity.FolderStats{Path: k})
+		}
+
+		g := &out[at]
+		g.Albums += r.Albums
+		g.Images += r.Images
+		g.Videos += r.Videos
+		g.Bytes += r.Bytes
+	}
+
+	sort.SliceStable(out, func(a, b int) bool {
+		fa, fb := out[a].Images+out[a].Videos, out[b].Images+out[b].Videos
+		if fa != fb {
+			return fa > fb
+		}
+
+		return out[a].Path < out[b].Path
+	})
+
+	return out
+}
+
+// splittingDepth returns the smallest number of leading path segments that
+// tells at least two of the split paths apart, or the deepest path's length
+// when none does. A nil entry is a row with no recorded path and is ignored.
+func splittingDepth(split [][]string) int {
+	maxDepth := 0
+	for _, s := range split {
+		maxDepth = max(maxDepth, len(s))
+	}
+
+	for depth := 1; depth < maxDepth; depth++ {
+		first, seen := "", false
+
+		for _, s := range split {
+			if s == nil {
+				continue
+			}
+
+			prefix := strings.Join(s[:min(depth, len(s))], "/")
+			if !seen {
+				first, seen = prefix, true
+			} else if prefix != first {
+				return depth
+			}
+		}
+	}
+
+	return max(maxDepth, 1)
 }
