@@ -94,3 +94,41 @@ func TestOpenMediaStaysInsideRoot(t *testing.T) {
 	_, err := src.OpenMedia(context.Background(), entity.Image{AlbumName: "..", URL: "../etc/passwd"}, entity.MediaVariantOriginal, "")
 	require.Error(t, err)
 }
+
+// TestOpenMediaFindsNestedAlbums covers an album folder below a category
+// folder (root/Games/Gacha/1.jpg). The album name alone says nothing about
+// "Games", so the file used to be looked for at root/Gacha/1.jpg and never
+// found — every viewer request and /media/* link for it failed.
+func TestOpenMediaFindsNestedAlbums(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "Games", "Gacha"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "Games", "Gacha", "1.jpg"), []byte("img"), 0o600))
+
+	entries, err := New(root, "https://example.test").ListMedia(context.Background())
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+
+	img := entity.Image{AlbumName: entries[0].ParentFolderName, URL: entries[0].Name, FileID: entries[0].FileID}
+
+	// A fresh Source is a restarted bot: it has not walked yet and must do so
+	// on demand rather than fall back to <album>/<file>.
+	for name, src := range map[string]*Source{"after a walk": New(root, "https://example.test"), "fresh": New(root, "https://example.test")} {
+		if name == "after a walk" {
+			_, err := src.ListMedia(context.Background())
+			require.NoError(t, err)
+		}
+
+		stream, err := src.OpenMedia(context.Background(), img, entity.MediaVariantOriginal, "")
+		require.NoError(t, err, name)
+		body, err := io.ReadAll(stream.Body)
+		require.NoError(t, err)
+		stream.Body.Close()
+		require.Equal(t, "img", string(body), name)
+
+		link, err := src.ResolveDownloadURL(context.Background(), img)
+		require.NoError(t, err)
+		require.Equal(t, "https://example.test/media/Games/Gacha/1.jpg", link, name)
+	}
+}

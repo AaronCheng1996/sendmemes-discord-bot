@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
@@ -23,6 +24,13 @@ import (
 type Source struct {
 	root       string
 	publicBase string // HTTP_PUBLIC_URL, base for the exposed /media/* route
+
+	// paths maps a file's id to its path relative to root, as of the last
+	// walk. An album folder can sit several levels below root, and the album
+	// name alone does not say where, so this is how a stored image finds its
+	// file again.
+	mu    sync.RWMutex
+	paths map[int64]string
 }
 
 // New creates a local filesystem MediaSource. root is the directory walked
@@ -45,6 +53,8 @@ func (s *Source) Root() string {
 // unrecognized extension, are skipped.
 func (s *Source) ListMedia(_ context.Context) ([]repo.MediaEntry, error) {
 	var entries []repo.MediaEntry
+
+	paths := map[int64]string{}
 	err := filepath.WalkDir(s.root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -68,8 +78,11 @@ func (s *Source) ListMedia(_ context.Context) ([]repo.MediaEntry, error) {
 		if err != nil {
 			return fmt.Errorf("localfs - ListMedia - Info %q: %w", path, err)
 		}
+
+		id := fileID(filepath.ToSlash(rel))
+		paths[id] = rel
 		entries = append(entries, repo.MediaEntry{
-			FileID:           fileID(filepath.ToSlash(rel)),
+			FileID:           id,
 			Name:             d.Name(),
 			ParentFolderName: filepath.Base(dir),
 			ParentFolderID:   fileID(filepath.ToSlash(dir)),
@@ -84,7 +97,37 @@ func (s *Source) ListMedia(_ context.Context) ([]repo.MediaEntry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("localfs - ListMedia - WalkDir: %w", err)
 	}
+
+	s.mu.Lock()
+	s.paths = paths
+	s.mu.Unlock()
+
 	return entries, nil
+}
+
+// relPath returns m's path relative to root. The last walk knows it; before
+// the first one (a restart, say) a walk is made on demand. A file the walk did
+// not see falls back to <album>/<file>, the layout of a library with no
+// nesting.
+func (s *Source) relPath(m *entity.Image) string {
+	s.mu.RLock()
+	rel, ok := s.paths[m.FileID]
+	walked := s.paths != nil
+	s.mu.RUnlock()
+
+	if !ok && !walked {
+		if _, err := s.ListMedia(context.Background()); err == nil {
+			s.mu.RLock()
+			rel, ok = s.paths[m.FileID]
+			s.mu.RUnlock()
+		}
+	}
+
+	if ok {
+		return rel
+	}
+
+	return filepath.Join(m.AlbumName, m.URL)
 }
 
 // joinPath appends a relative directory to the root's name, tolerating an
@@ -132,11 +175,10 @@ func (s *Source) ThumbURL(shareURL string, _ entity.Image, _ string) string {
 	return shareURL
 }
 
-// mediaURL reconstructs m's path relative to Root from its album name and
-// filename (the same two fields ListMedia derived them from) and builds the
-// externally reachable URL served by the /media/* route.
+// mediaURL builds the externally reachable URL of m's file, served by the
+// /media/* route.
 func (s *Source) mediaURL(m entity.Image) string {
-	segments := strings.Split(filepath.ToSlash(filepath.Join(m.AlbumName, m.URL)), "/")
+	segments := strings.Split(filepath.ToSlash(s.relPath(&m)), "/")
 	for i, seg := range segments {
 		segments[i] = url.PathEscape(seg)
 	}

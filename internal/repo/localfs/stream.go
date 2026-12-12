@@ -23,11 +23,10 @@ var errMalformedRange = errors.New("malformed range")
 // service on a plain directory, so both variants return the original; byte
 // ranges are honored so a video can seek.
 //
-// The path is rebuilt from the album name and filename the same way
-// ResolveDownloadURL builds its /media/* URL, so it shares that method's
-// limitation: a file nested below its album folder is not found.
+// The file is found the same way ResolveDownloadURL builds its /media/* URL
+// (see relPath), so an album folder nested below root works for both.
 func (s *Source) OpenMedia(_ context.Context, m entity.Image, _ entity.MediaVariant, byteRange string) (repo.MediaStream, error) {
-	full, ok := s.resolve(filepath.Join(m.AlbumName, m.URL))
+	full, ok := s.resolve(s.relPath(&m))
 	if !ok {
 		return repo.MediaStream{}, fmt.Errorf("localfs - OpenMedia - path escapes root: %q", m.URL)
 	}
