@@ -229,6 +229,32 @@ type (
 		Ping(ctx context.Context) error
 	}
 
+	// StatsRepo answers the dashboard's aggregate questions about the library
+	// and its activity. Read-only. Every media count excludes soft-deleted
+	// files, and every album count or ranking excludes missing albums.
+	StatsRepo interface {
+		// Library counts albums (live and missing) and files (live ones by
+		// kind with their bytes, and the soft-deleted ones).
+		Library(ctx context.Context) (entity.LibraryTotals, error)
+		// Folders groups live albums and their live files by the first
+		// segment of source_path (entity.StatsFolderNone when there is none),
+		// most files first.
+		Folders(ctx context.Context) ([]entity.FolderStats, error)
+		// Daily buckets live files created, and task runs started, at or
+		// after since by calendar date in tz (an IANA zone name), oldest
+		// first. Days with no activity are absent; the caller fills them in.
+		Daily(ctx context.Context, since time.Time, tz string) ([]entity.DailyStats, error)
+		// TopRated returns up to limit albums with a positive rating,
+		// highest first.
+		TopRated(ctx context.Context, limit int) ([]entity.AlbumStat, error)
+		// LeastRecentlySent returns up to limit albums, never-sent ones
+		// first, then the oldest last_sent_at.
+		LeastRecentlySent(ctx context.Context, limit int) ([]entity.AlbumStat, error)
+		// SendModes counts albums per send_mode. Modes no album uses are
+		// absent.
+		SendModes(ctx context.Context) (map[string]int, error)
+	}
+
 	// MediaSource abstracts a source of media files (pCloud, local filesystem, ...).
 	// Which roots to walk is the implementation's own concern (e.g. the pCloud
 	// client holds its configured folder IDs) so callers never handle source-specific

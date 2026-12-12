@@ -1250,6 +1250,21 @@ func (mr *MockAdminMockRecorder) GetRule(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRule", reflect.TypeOf((*MockAdmin)(nil).GetRule), ctx, id)
 }
 
+// GetStats mocks base method.
+func (m *MockAdmin) GetStats(ctx context.Context, days int, tz string) (entity.StatsReport, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetStats", ctx, days, tz)
+	ret0, _ := ret[0].(entity.StatsReport)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetStats indicates an expected call of GetStats.
+func (mr *MockAdminMockRecorder) GetStats(ctx, days, tz any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetStats", reflect.TypeOf((*MockAdmin)(nil).GetStats), ctx, days, tz)
+}
+
 // GetSyncSettings mocks base method.
 func (m *MockAdmin) GetSyncSettings(ctx context.Context) (entity.AppSettings, error) {
 	m.ctrl.T.Helper()

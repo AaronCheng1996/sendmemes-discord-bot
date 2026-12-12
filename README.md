@@ -480,6 +480,17 @@ apply in every mode. An album is the top style layer, so its `caption` and
 - Aggregated system status (DB ping + Discord session + sync interval + rule
   count + next scheduled run + last sync time + album/image/video counts) at
   `/system/status`
+- Library stats (`GET /stats?days=30&tz=Asia/Taipei`) — the dashboard's
+  statistics page in one call: library totals, per-top-level-folder totals
+  (the first segment of the album's source path, `(none)` when unknown),
+  a zero-filled `daily` series of `days` entries (1–365, default 30) ending
+  today in `tz` (an IANA zone, default UTC; anything else is a `400`) with new
+  images and videos, successful scheduled sends, sync runs and failed runs,
+  the ten top-rated and ten least-recently-sent albums (never-sent first), and
+  the album count per `send_mode`. Deleted files are left out everywhere and
+  missing albums everywhere but `library.missing_albums` (a sync deletes a
+  missing album's files anyway); the run counts come from `task_runs`, so days
+  older than its 30-day retention read 0
 - Audit trail in `admin_audit_logs` (actor from `X-Admin-Actor`, otherwise
   `api_key`)
 

@@ -50,6 +50,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	syncEventsRepo := persistent.NewSyncEventsRepo(pg)
 	taskRunsRepo := persistent.NewTaskRunsRepo(pg)
 	systemRepo := persistent.NewSystemRepo(pg)
+	statsRepo := persistent.NewStatsRepo(pg)
 
 	// MediaSource (pCloud or local filesystem) + sync use case
 	mediaSource, mediaSourceName, err := buildMediaSource(cfg)
@@ -87,7 +88,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	jobsManager := jobsuc.New()
 	viewerUseCase := vieweruc.New(albumsRepo, imagesRepo, imagesUseCase, mediaSource,
 		vieweruc.NewSigner(cfg.Viewer.APIKey, vieweruc.DefaultMediaURLWindow))
-	adminUseCase := adminuc.New(albumsRepo, imagesRepo, imagesUseCase, rulesUseCase, appSettingsUseCase, adminAuditRepo, syncEventsRepo, taskRunsUseCase, systemRepo, discordBot, jobsManager, defaultSendMode)
+	adminUseCase := adminuc.New(albumsRepo, imagesRepo, imagesUseCase, rulesUseCase, appSettingsUseCase, adminAuditRepo, syncEventsRepo, taskRunsUseCase, systemRepo, statsRepo, discordBot, jobsManager, defaultSendMode)
 
 	// HTTP Server (REST API)
 	httpServer := httpserver.New(l,

@@ -1121,6 +1121,120 @@ func (mr *MockSystemRepoMockRecorder) Ping(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Ping", reflect.TypeOf((*MockSystemRepo)(nil).Ping), ctx)
 }
 
+// MockStatsRepo is a mock of StatsRepo interface.
+type MockStatsRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockStatsRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockStatsRepoMockRecorder is the mock recorder for MockStatsRepo.
+type MockStatsRepoMockRecorder struct {
+	mock *MockStatsRepo
+}
+
+// NewMockStatsRepo creates a new mock instance.
+func NewMockStatsRepo(ctrl *gomock.Controller) *MockStatsRepo {
+	mock := &MockStatsRepo{ctrl: ctrl}
+	mock.recorder = &MockStatsRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockStatsRepo) EXPECT() *MockStatsRepoMockRecorder {
+	return m.recorder
+}
+
+// Daily mocks base method.
+func (m *MockStatsRepo) Daily(ctx context.Context, since time.Time, tz string) ([]entity.DailyStats, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Daily", ctx, since, tz)
+	ret0, _ := ret[0].([]entity.DailyStats)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Daily indicates an expected call of Daily.
+func (mr *MockStatsRepoMockRecorder) Daily(ctx, since, tz any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Daily", reflect.TypeOf((*MockStatsRepo)(nil).Daily), ctx, since, tz)
+}
+
+// Folders mocks base method.
+func (m *MockStatsRepo) Folders(ctx context.Context) ([]entity.FolderStats, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Folders", ctx)
+	ret0, _ := ret[0].([]entity.FolderStats)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Folders indicates an expected call of Folders.
+func (mr *MockStatsRepoMockRecorder) Folders(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Folders", reflect.TypeOf((*MockStatsRepo)(nil).Folders), ctx)
+}
+
+// LeastRecentlySent mocks base method.
+func (m *MockStatsRepo) LeastRecentlySent(ctx context.Context, limit int) ([]entity.AlbumStat, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LeastRecentlySent", ctx, limit)
+	ret0, _ := ret[0].([]entity.AlbumStat)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// LeastRecentlySent indicates an expected call of LeastRecentlySent.
+func (mr *MockStatsRepoMockRecorder) LeastRecentlySent(ctx, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LeastRecentlySent", reflect.TypeOf((*MockStatsRepo)(nil).LeastRecentlySent), ctx, limit)
+}
+
+// Library mocks base method.
+func (m *MockStatsRepo) Library(ctx context.Context) (entity.LibraryTotals, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Library", ctx)
+	ret0, _ := ret[0].(entity.LibraryTotals)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Library indicates an expected call of Library.
+func (mr *MockStatsRepoMockRecorder) Library(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Library", reflect.TypeOf((*MockStatsRepo)(nil).Library), ctx)
+}
+
+// SendModes mocks base method.
+func (m *MockStatsRepo) SendModes(ctx context.Context) (map[string]int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendModes", ctx)
+	ret0, _ := ret[0].(map[string]int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SendModes indicates an expected call of SendModes.
+func (mr *MockStatsRepoMockRecorder) SendModes(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendModes", reflect.TypeOf((*MockStatsRepo)(nil).SendModes), ctx)
+}
+
+// TopRated mocks base method.
+func (m *MockStatsRepo) TopRated(ctx context.Context, limit int) ([]entity.AlbumStat, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "TopRated", ctx, limit)
+	ret0, _ := ret[0].([]entity.AlbumStat)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// TopRated indicates an expected call of TopRated.
+func (mr *MockStatsRepoMockRecorder) TopRated(ctx, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TopRated", reflect.TypeOf((*MockStatsRepo)(nil).TopRated), ctx, limit)
+}
+
 // MockMediaSource is a mock of MediaSource interface.
 type MockMediaSource struct {
 	ctrl     *gomock.Controller

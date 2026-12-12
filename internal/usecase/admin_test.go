@@ -17,6 +17,7 @@ type adminMocks struct {
 	rules    *MockRules
 	imagesUC *MockImages
 	audit    *MockAdminAuditRepo
+	stats    *MockStatsRepo
 }
 
 func adminUseCase(t *testing.T) (*adminuc.UseCase, adminMocks) {
@@ -27,12 +28,13 @@ func adminUseCase(t *testing.T) (*adminuc.UseCase, adminMocks) {
 		rules:    NewMockRules(ctrl),
 		imagesUC: NewMockImages(ctrl),
 		audit:    NewMockAdminAuditRepo(ctrl),
+		stats:    NewMockStatsRepo(ctrl),
 	}
 
 	uc := adminuc.New(
 		NewMockAlbumsRepo(ctrl), NewMockImagesRepo(ctrl), m.imagesUC, m.rules,
 		NewMockAppSettings(ctrl), m.audit, NewMockSyncEventsRepo(ctrl), NewMockTaskRuns(ctrl),
-		NewMockSystemRepo(ctrl), NewMockAdminRuntime(ctrl), NewMockJobs(ctrl), entity.AlbumSendModeRandom,
+		NewMockSystemRepo(ctrl), m.stats, NewMockAdminRuntime(ctrl), NewMockJobs(ctrl), entity.AlbumSendModeRandom,
 	)
 
 	return uc, m

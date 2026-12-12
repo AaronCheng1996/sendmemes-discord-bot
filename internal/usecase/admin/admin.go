@@ -24,6 +24,7 @@ type UseCase struct {
 	syncEvents  repo.SyncEventsRepo
 	taskRuns    usecase.TaskRuns
 	system      repo.SystemRepo
+	stats       repo.StatsRepo
 	runtime     usecase.AdminRuntime
 	jobs        usecase.Jobs
 	// defaultSendMode is applied when CreateAlbum/UpdateAlbum omit a send mode.
@@ -41,6 +42,7 @@ func New(
 	syncEvents repo.SyncEventsRepo,
 	taskRuns usecase.TaskRuns,
 	system repo.SystemRepo,
+	stats repo.StatsRepo,
 	runtime usecase.AdminRuntime,
 	jobs usecase.Jobs,
 	defaultSendMode entity.AlbumSendMode,
@@ -55,6 +57,7 @@ func New(
 		syncEvents:      syncEvents,
 		taskRuns:        taskRuns,
 		system:          system,
+		stats:           stats,
 		runtime:         runtime,
 		jobs:            jobs,
 		defaultSendMode: defaultSendMode,

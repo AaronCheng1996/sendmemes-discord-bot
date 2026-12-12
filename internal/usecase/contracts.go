@@ -260,6 +260,12 @@ type (
 		// in force. An empty key clears the stored value back to the env default.
 		SetIngestAPIKey(ctx context.Context, key, actor string) (bool, error)
 		GetSystemStatus(ctx context.Context) (entity.SystemStatus, error)
+		// GetStats builds the dashboard's overview of the library: totals, the
+		// split by top-level folder, a zero-filled daily activity series of
+		// days days (1-365, default 30) ending today in tz (an IANA zone,
+		// default UTC), two album rankings and the send-mode mix. Wraps
+		// entity.ErrInvalidTimeZone for a tz it cannot resolve.
+		GetStats(ctx context.Context, days int, tz string) (entity.StatsReport, error)
 		// ListJobs returns the most recent background jobs, newest first.
 		ListJobs(ctx context.Context) []entity.Job
 		// TriggerScheduleNow queues a random album send to channelID (empty = first
