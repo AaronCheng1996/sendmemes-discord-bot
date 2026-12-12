@@ -20,6 +20,7 @@ const (
 const (
 	TaskRunSourceScheduledSend = "scheduled_send"
 	TaskRunSourceSync          = "sync"
+	TaskRunSourceDigest        = "digest"
 )
 
 // taskRunLimits bound what one row may carry, so a misbehaving ingest client

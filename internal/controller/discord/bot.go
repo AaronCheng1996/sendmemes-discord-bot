@@ -268,6 +268,8 @@ type Bot struct {
 	rulesUC       usecase.Rules
 	appSettingsUC usecase.AppSettings
 	runsUC        usecase.TaskRuns
+	digestUC      usecase.Digests
+	alertsUC      usecase.Alerts
 	session       *discordgo.Session
 	httpClient    *http.Client
 	mu            sync.Mutex
@@ -296,6 +298,8 @@ func NewBot(
 	rulesUC usecase.Rules,
 	appSettingsUC usecase.AppSettings,
 	runsUC usecase.TaskRuns,
+	digestUC usecase.Digests,
+	alertsUC usecase.Alerts,
 ) (*Bot, error) {
 	s, err := discordgo.New("Bot " + cfg.Discord.Token)
 	if err != nil {
@@ -320,6 +324,8 @@ func NewBot(
 		rulesUC:       rulesUC,
 		appSettingsUC: appSettingsUC,
 		runsUC:        runsUC,
+		digestUC:      digestUC,
+		alertsUC:      alertsUC,
 		session:       s,
 		// Separate client for pCloud downloads (same generous timeout).
 		httpClient: &http.Client{Timeout: downloadTimeout},
@@ -1316,7 +1322,8 @@ func (b *Bot) SendAlbumTest(ctx context.Context, channelID string, albumID int) 
 
 // SendRuleTest posts a preview of one album styled exactly as ruleID would
 // style it, so the Schedule page can show what a rule actually produces —
-// including event rules, which otherwise only fire from a sync.
+// including event rules, which otherwise only fire from a sync. For a digest
+// rule it posts the digest of the period so far instead.
 func (b *Bot) SendRuleTest(ctx context.Context, ruleID int64, albumID int) (entity.ManualScheduleTriggerResult, error) {
 	rule, err := b.rulesUC.Get(ctx, ruleID)
 	if err != nil {
@@ -1325,6 +1332,16 @@ func (b *Bot) SendRuleTest(ctx context.Context, ruleID int64, albumID int) (enti
 	ch := strings.TrimSpace(rule.ChannelID)
 	if ch == "" {
 		return entity.ManualScheduleTriggerResult{}, fmt.Errorf("rule %d has no channel", ruleID)
+	}
+
+	// A digest posts no album: its preview is the recap of the period so far.
+	if rule.TriggerType == entity.TriggerDigest {
+		msg, _, derr := b.sendDigest(ctx, &rule, time.Now(), true)
+		if derr != nil {
+			return entity.ManualScheduleTriggerResult{}, derr
+		}
+
+		return entity.ManualScheduleTriggerResult{Triggered: true, ChannelID: ch, MessageID: msg.ID}, nil
 	}
 
 	album, err := b.pickTestAlbum(ctx, albumID, &rule)

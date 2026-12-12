@@ -262,6 +262,14 @@ type (
 		SendModes(ctx context.Context) (map[string]int, error)
 	}
 
+	// DigestRepo reads what a digest rule reports: what arrived during a
+	// period and where the library stands, inside one rule's album scope.
+	DigestRepo interface {
+		// Summarize fills an entity.DigestSummary for q. Albums whose folder
+		// went missing and soft-deleted files count nowhere in it.
+		Summarize(ctx context.Context, q *DigestQuery) (entity.DigestSummary, error)
+	}
+
 	// MediaSource abstracts a source of media files (pCloud, local filesystem, ...).
 	// Which roots to walk is the implementation's own concern (e.g. the pCloud
 	// client holds its configured folder IDs) so callers never handle source-specific

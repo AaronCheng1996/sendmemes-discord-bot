@@ -57,6 +57,12 @@ func isTokenErr(err error) bool {
 		strings.Contains(s, "API error 2094") // Invalid access_token
 }
 
+// isAuthRejection reports whether err is pCloud refusing the credentials —
+// the token errors minus EOF, which is a dropped connection, not a verdict.
+func isAuthRejection(err error) bool {
+	return isTokenErr(err) && !strings.Contains(err.Error(), "EOF")
+}
+
 // pcloudMeta mirrors the JSON structure returned by pCloud's listfolder API.
 type pcloudMeta struct {
 	Name     string `json:"name"`
@@ -207,7 +213,7 @@ func (c *PCloudClient) Login(ctx context.Context) error {
 // Retries up to pcloudMaxRetries times on transient errors.
 func (c *PCloudClient) doLogin(ctx context.Context) error {
 	if c.username == "" || c.password == "" {
-		return fmt.Errorf("PCloudClient - Login: no access_token and no username/password configured")
+		return fmt.Errorf("PCloudClient - Login: no access_token and no username/password configured: %w", repo.ErrSourceAuth)
 	}
 
 	apiURL := fmt.Sprintf("%s/userinfo?getauth=1&logout=1&username=%s&password=%s",
@@ -246,7 +252,7 @@ func (c *PCloudClient) doLogin(ctx context.Context) error {
 			continue
 		}
 		if result.Result != 0 {
-			return fmt.Errorf("PCloudClient - Login - API error %d: %s", result.Result, result.Error)
+			return fmt.Errorf("PCloudClient - Login - API error %d: %s: %w", result.Result, result.Error, repo.ErrSourceAuth)
 		}
 		if result.Auth == "" {
 			return fmt.Errorf("PCloudClient - Login - empty auth token in response")
@@ -272,10 +278,10 @@ func (c *PCloudClient) relogin(ctx context.Context) error {
 	// would both be wrong and surface a misleading verification-code error, so
 	// fail clearly instead.
 	if c.oauth {
-		return fmt.Errorf("PCloudClient - relogin: OAuth access token rejected (revoked or wrong region); re-authorize the pCloud app for a new PCLOUD_ACCESS_TOKEN")
+		return fmt.Errorf("PCloudClient - relogin: OAuth access token rejected (revoked or wrong region); re-authorize the pCloud app for a new PCLOUD_ACCESS_TOKEN: %w", repo.ErrSourceAuth)
 	}
 	if c.username == "" {
-		return fmt.Errorf("PCloudClient - relogin: no username/password configured for token refresh")
+		return fmt.Errorf("PCloudClient - relogin: no username/password configured for token refresh: %w", repo.ErrSourceAuth)
 	}
 
 	c.loginMu.Lock()
@@ -348,6 +354,10 @@ func retryWithRelogin[T any](
 			return zero, err // non-retriable
 		}
 		c.clearToken() // next attempt re-logs in
+	}
+
+	if isAuthRejection(lastErr) {
+		return zero, fmt.Errorf("PCloudClient - %s - all %d attempts failed: %w: %w", op, pcloudMaxRetries, repo.ErrSourceAuth, lastErr)
 	}
 
 	return zero, fmt.Errorf("PCloudClient - %s - all %d attempts failed: %w", op, pcloudMaxRetries, lastErr)

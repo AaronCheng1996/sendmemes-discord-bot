@@ -52,6 +52,7 @@ services:
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID}
       DISCORD_CHANNEL_ID: ${DISCORD_CHANNEL_ID}
       DISCORD_NOTIFY_CHANNEL_ID: ${DISCORD_NOTIFY_CHANNEL_ID}
+      DISCORD_ALERT_CHANNEL_ID: ${DISCORD_ALERT_CHANNEL_ID:-}
       DISCORD_SEND_INTERVAL: ${DISCORD_SEND_INTERVAL:-6h}
       DISCORD_SEND_HISTORY_SIZE: ${DISCORD_SEND_HISTORY_SIZE:-10}
       DISCORD_VERBOSE_LOG: ${DISCORD_VERBOSE_LOG:-true}
@@ -106,6 +107,92 @@ services:
       - "8092:8095"
     volumes:
       - web_data:/data
+    depends_on:
+      - app
+    restart: unless-stopped
+    networks:
+      - shared_net
+
+  # Daily pg_dump of the database into ${BACKUP_DIR:-./backups}, pruned after
+  # BACKUP_KEEP_DAYS. Every run is reported to the bot's run log (source
+  # "backup"), so a failed backup shows on the Logs page and raises an alert.
+  # `docker compose -f docker-compose.external-db.yml exec backup backup-now`
+  # runs one by hand. Keep the image's major version at or above the server's:
+  # pg_dump refuses to dump a newer server. Restoring: see the README.
+  backup:
+    image: postgres:15-alpine
+    container_name: sendmemes-backup
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-sendmemes}
+      TZ: ${TZ:-Asia/Taipei}
+      BACKUP_TIME: ${BACKUP_TIME:-04:00}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      # By container name, like web's BOT_URL.
+      BACKUP_REPORT_URL: ${BACKUP_REPORT_URL:-http://sendmemes-discord-bot:8080/v1/runs}
+      # Set BACKUP_INGEST_KEY if the ingest key was rotated on the dashboard.
+      BACKUP_INGEST_KEY: ${BACKUP_INGEST_KEY:-${INGEST_API_KEY}}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        # Written to a file first so `docker compose exec backup backup-now` can
+        # run a backup by hand with exactly the logic of the scheduled one.
+        cat > /usr/local/bin/backup-now <<'SCRIPT'
+        #!/bin/sh
+        # One pg_dump run: dump, prune, report to the bot's run log.
+        set -u
+        keep="$${BACKUP_KEEP_DAYS:-14}"
+        now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+        # JSON-escape a value for the run report (no jq in this image).
+        json() { printf '%s' "$$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\r\t' '   ' | cut -c1-4000; }
+        report() { # status summary error detail-json
+          if [ -z "$${BACKUP_INGEST_KEY:-}" ]; then
+            echo "backup: BACKUP_INGEST_KEY/INGEST_API_KEY not set, run not reported"
+            return 0
+          fi
+          body=$$(printf '{"source":"backup","task":"daily","status":"%s","summary":"%s","error":"%s","started_at":"%s","finished_at":"%s","detail":%s}' \
+            "$$1" "$$(json "$$2")" "$$(json "$$3")" "$$started" "$$(now_utc)" "$$4")
+          wget -q -O /dev/null -T 30 \
+            --header "Content-Type: application/json" \
+            --header "X-Ingest-Key: $$BACKUP_INGEST_KEY" \
+            --post-data "$$body" "$$BACKUP_REPORT_URL" \
+            || echo "backup: could not report the run to $$BACKUP_REPORT_URL"
+        }
+        started=$$(now_utc)
+        name="sendmemes-$$(date +%Y%m%d-%H%M%S).dump"
+        file="/backups/$$name"
+        if err=$$(pg_dump -Fc -f "$$file.partial" 2>&1) && mv "$$file.partial" "$$file"; then
+          bytes=$$(stat -c %s "$$file")
+          # Prune only after a good dump, so a run of failures never eats the
+          # last good copies.
+          pruned=$$(find /backups -maxdepth 1 -name 'sendmemes-*.dump' -mmin +$$((keep * 1440)) -print -exec rm -f {} \; | wc -l)
+          summary="Dumped $$name ($$((bytes / 1048576)) MiB), pruned $$pruned dump(s) older than $$keep days"
+          echo "backup: $$summary"
+          report succeeded "$$summary" "" "{\"file\":\"$$name\",\"bytes\":$$bytes,\"pruned\":$$pruned,\"keep_days\":$$keep}"
+        else
+          rm -f "$$file.partial"
+          echo "backup: pg_dump failed: $$err" >&2
+          report failed "Backup failed: pg_dump did not complete" "$$err" "{\"file\":\"$$name\"}"
+          exit 1
+        fi
+        SCRIPT
+        chmod +x /usr/local/bin/backup-now
+        at="$${BACKUP_TIME:-04:00}"
+        echo "backup: daily at $$at ($${TZ:-UTC}), keeping $${BACKUP_KEEP_DAYS:-14} days in /backups"
+        last=""
+        while :; do
+          today=$$(date +%Y-%m-%d)
+          if [ "$$(date +%H:%M)" = "$$at" ] && [ "$$last" != "$$today" ]; then
+            last="$$today"
+            backup-now || true
+          fi
+          sleep 20
+        done
     depends_on:
       - app
     restart: unless-stopped

@@ -58,6 +58,32 @@ func (uc *UseCase) SetIngestAPIKey(ctx context.Context, key string) error {
 	return nil
 }
 
+// SetAlerts stores the operator-alert switch and channel. A nil enabled keeps
+// the stored switch; an empty channelID clears the stored channel, which falls
+// back to DISCORD_ALERT_CHANNEL_ID. Validation is the alerts use case's job.
+func (uc *UseCase) SetAlerts(ctx context.Context, enabled *bool, channelID string) (entity.AppSettings, error) {
+	// Read-modify-write: the row also holds the interval, message defaults and
+	// ingest key.
+	current, err := uc.Get(ctx)
+	if err != nil {
+		return entity.AppSettings{}, err
+	}
+
+	if enabled != nil {
+		on := *enabled
+		current.AlertsEnabled = &on
+	}
+
+	current.AlertChannelID = strings.TrimSpace(channelID)
+
+	out, err := uc.repo.Upsert(ctx, current)
+	if err != nil {
+		return entity.AppSettings{}, fmt.Errorf("AppSettingsUseCase - SetAlerts - repo.Upsert: %w", err)
+	}
+
+	return out, nil
+}
+
 // HasIngestAPIKey reports whether any key is in force, stored or from env. It is
 // what the dashboard is told; the key itself never leaves the server.
 func (uc *UseCase) HasIngestAPIKey(ctx context.Context) (bool, error) {

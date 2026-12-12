@@ -3,6 +3,7 @@ package usecase
 
 import (
 	"context"
+	"time"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
@@ -107,6 +108,50 @@ type (
 		FirstScheduledChannel(ctx context.Context) (channelID string, historySize int, found bool, err error)
 	}
 
+	// Digests builds the recap a digest rule posts.
+	Digests interface {
+		// Summarize reports what rule's scope gained in the period ending now.
+		// firedAt is the schedule tick being served (now, for a preview); the
+		// period starts at the rule's previous fire when this process has seen
+		// one, otherwise at the schedule's previous tick before firedAt.
+		Summarize(ctx context.Context, rule *entity.DeliveryRule, firedAt time.Time) (entity.DigestSummary, error)
+		// MarkFired records that rule's digest went out covering up to until,
+		// so the next one starts there. Previews must not call it.
+		MarkFired(ruleID int64, until time.Time)
+	}
+
+	// Alerts reports the bot's own failures to an operator channel: failed
+	// task runs (its own and those reported through /v1/runs), an empty sync
+	// scan, and rejected media-source credentials. Each (source, task) pair
+	// alerts at most once per throttle window and posts a recovery when it
+	// next succeeds.
+	Alerts interface {
+		// Settings reports the alert configuration with the env fallback
+		// resolved.
+		Settings(ctx context.Context) (entity.AlertSettings, error)
+		// UpdateSettings stores what is given; a nil argument keeps the
+		// current value, and an empty channel falls back to the env var.
+		UpdateSettings(ctx context.Context, enabled *bool, channelID *string) (entity.AlertSettings, error)
+		// SendTest posts a test alert now, even while alerts are disabled,
+		// and returns the channel it went to.
+		SendTest(ctx context.Context) (string, error)
+		// ObserveRun raises or resolves the run's (source, task) by its
+		// status. It never blocks on Discord.
+		ObserveRun(run *entity.TaskRun)
+		// Raise reports a failure that is not a task run, such as an empty
+		// sync scan. It never blocks on Discord.
+		Raise(a *entity.Alert)
+		// Resolve marks (source, task) as working again, posting a recovery
+		// if a failure alert went out for it.
+		Resolve(source, task string)
+	}
+
+	// AlertPoster delivers one alert to a Discord channel. The bot implements
+	// it; the Alerts use case decides what to send and when.
+	AlertPoster interface {
+		PostAlert(ctx context.Context, channelID string, a *entity.Alert) error
+	}
+
 	// AppSettings exposes global runtime settings.
 	AppSettings interface {
 		// GetSyncInterval returns the effective sync cadence (stored value or env default).
@@ -123,6 +168,9 @@ type (
 		// SetIngestAPIKey stores a new ingest credential; empty clears it back
 		// to the env default.
 		SetIngestAPIKey(ctx context.Context, key string) error
+		// SetAlerts stores the alert switch and channel. A nil enabled keeps
+		// the stored switch; an empty channel clears the stored one.
+		SetAlerts(ctx context.Context, enabled *bool, channelID string) (entity.AppSettings, error)
 		// HasIngestAPIKey reports whether any key is in force. This, not the key,
 		// is what the dashboard is told.
 		HasIngestAPIKey(ctx context.Context) (bool, error)

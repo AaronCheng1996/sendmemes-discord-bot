@@ -12,8 +12,14 @@ type AppSettings struct {
 	// IngestAPIKey guards POST /v1/runs. It is deliberately json:"-": the API
 	// reports only whether a key is set, never the key itself, so an admin
 	// session cannot leak the credential through a response body.
-	IngestAPIKey string    `json:"-"`
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	IngestAPIKey string `json:"-"`
+	// AlertsEnabled and AlertChannelID configure operator alerts. They are
+	// served through /alert-settings, which resolves the env fallback, so
+	// they stay out of this struct's JSON. A nil AlertsEnabled was never set
+	// and reads as enabled.
+	AlertsEnabled  *bool     `json:"-"`
+	AlertChannelID string    `json:"-"`
+	UpdatedAt      time.Time `json:"updated_at,omitempty"`
 }
 
 // Style exposes the app-wide defaults as the bottom message-style layer.

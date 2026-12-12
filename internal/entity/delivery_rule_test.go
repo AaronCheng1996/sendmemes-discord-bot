@@ -10,7 +10,7 @@ import (
 func TestParseTriggerType(t *testing.T) {
 	t.Parallel()
 
-	for _, v := range []string{"new_album", "new_files", "scheduled"} {
+	for _, v := range []string{"new_album", "new_files", "scheduled", "digest"} {
 		got, err := entity.ParseTriggerType(v)
 		require.NoError(t, err)
 		require.Equal(t, v, got)
@@ -32,4 +32,14 @@ func TestSyncEventTriggerType(t *testing.T) {
 
 	require.Equal(t, entity.TriggerNewAlbum, entity.SyncEventTriggerType(entity.SyncEventAlbumCreated))
 	require.Equal(t, entity.TriggerNewFiles, entity.SyncEventTriggerType(entity.SyncEventFilesAdded))
+}
+
+func TestTriggerFiresOnSchedule(t *testing.T) {
+	t.Parallel()
+
+	require.True(t, entity.TriggerFiresOnSchedule(entity.TriggerScheduled))
+	require.True(t, entity.TriggerFiresOnSchedule(entity.TriggerDigest))
+	require.False(t, entity.TriggerFiresOnSchedule(entity.TriggerNewAlbum))
+	require.False(t, entity.TriggerFiresOnSchedule(entity.TriggerNewFiles))
+	require.False(t, entity.TriggerFiresOnSchedule(""))
 }

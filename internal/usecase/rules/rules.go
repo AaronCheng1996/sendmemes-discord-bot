@@ -62,11 +62,11 @@ func decorateAll(rules []entity.DeliveryRule) {
 	}
 }
 
-// decorate fills NextRunAt/ScheduleDescription on scheduled rules. It is a
-// read-time computation only: neither field is persisted, and event-triggered
-// rules are left untouched.
+// decorate fills NextRunAt/ScheduleDescription on the rules that fire on a
+// schedule (scheduled and digest). It is a read-time computation only: neither
+// field is persisted, and event-triggered rules are left untouched.
 func decorate(rule *entity.DeliveryRule) {
-	if rule.TriggerType != entity.TriggerScheduled || strings.TrimSpace(rule.SendInterval) == "" {
+	if !entity.TriggerFiresOnSchedule(rule.TriggerType) || strings.TrimSpace(rule.SendInterval) == "" {
 		return
 	}
 	spec, err := schedulespec.Parse(rule.SendInterval)
@@ -116,19 +116,18 @@ func normalize(rule *entity.DeliveryRule) error {
 
 	rule.Selection = selection
 
-	if trigger == entity.TriggerScheduled {
+	if entity.TriggerFiresOnSchedule(trigger) {
 		if _, derr := schedulespec.Parse(rule.SendInterval); derr != nil {
-			return fmt.Errorf("scheduled rule needs a valid send_interval (e.g. 6h or 0 9 * * *): %w", derr)
-		}
-		if rule.HistorySize <= 0 {
-			rule.HistorySize = defaultHistorySize
+			return fmt.Errorf("%s rule needs a valid send_interval (e.g. 6h or 0 9 * * *): %w", trigger, derr)
 		}
 	} else {
-		// interval / history are meaningless for event-triggered rules.
+		// An interval is meaningless for event-triggered rules.
 		rule.SendInterval = ""
-		if rule.HistorySize <= 0 {
-			rule.HistorySize = defaultHistorySize
-		}
+	}
+	// history_size only steers scheduled draws; digest and event rules keep the
+	// default so switching a rule back to scheduled starts from something sane.
+	if rule.HistorySize <= 0 {
+		rule.HistorySize = defaultHistorySize
 	}
 	return nil
 }

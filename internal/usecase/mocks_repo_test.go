@@ -1280,6 +1280,45 @@ func (mr *MockStatsRepoMockRecorder) TopRated(ctx, limit any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TopRated", reflect.TypeOf((*MockStatsRepo)(nil).TopRated), ctx, limit)
 }
 
+// MockDigestRepo is a mock of DigestRepo interface.
+type MockDigestRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockDigestRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockDigestRepoMockRecorder is the mock recorder for MockDigestRepo.
+type MockDigestRepoMockRecorder struct {
+	mock *MockDigestRepo
+}
+
+// NewMockDigestRepo creates a new mock instance.
+func NewMockDigestRepo(ctrl *gomock.Controller) *MockDigestRepo {
+	mock := &MockDigestRepo{ctrl: ctrl}
+	mock.recorder = &MockDigestRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockDigestRepo) EXPECT() *MockDigestRepoMockRecorder {
+	return m.recorder
+}
+
+// Summarize mocks base method.
+func (m *MockDigestRepo) Summarize(ctx context.Context, q *repo.DigestQuery) (entity.DigestSummary, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Summarize", ctx, q)
+	ret0, _ := ret[0].(entity.DigestSummary)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Summarize indicates an expected call of Summarize.
+func (mr *MockDigestRepoMockRecorder) Summarize(ctx, q any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Summarize", reflect.TypeOf((*MockDigestRepo)(nil).Summarize), ctx, q)
+}
+
 // MockMediaSource is a mock of MediaSource interface.
 type MockMediaSource struct {
 	ctrl     *gomock.Controller

@@ -29,9 +29,9 @@ func NewStatsRepo(pg *postgres.Postgres) *StatsRepo {
 // would clash with.
 const liveAlbums = "missing_since IS NULL"
 
-// statsFolderExpr is an album's top-level folder: the first segment of its
-// source path, slashes trimmed, or StatsFolderNone for an album no sync has
-// recorded a path for.
+// statsFolderExpr is an album's folder path: its source path with the
+// slashes at either end trimmed, or StatsFolderNone for an album no sync has
+// recorded a path for. The use case rolls these up to a chartable depth.
 const statsFolderExpr = "COALESCE(NULLIF(btrim(COALESCE(a.source_path, ''), '/'), ''), ?)"
 
 // Library counts albums and files in one round trip.
