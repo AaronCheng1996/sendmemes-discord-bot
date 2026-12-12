@@ -425,7 +425,8 @@ func scheduledRuleSig(r entity.DeliveryRule) string {
 }
 
 // runScheduleManager periodically reconciles the set of running scheduled-rule
-// goroutines with the enabled 'scheduled' rules in the database.
+// goroutines with the enabled rules that fire on a schedule ('scheduled' and
+// 'digest') in the database.
 func (b *Bot) runScheduleManager() {
 	running := make(map[int64]scheduledHandle)
 	stopAll := func() {
@@ -450,10 +451,19 @@ func (b *Bot) runScheduleManager() {
 }
 
 func (b *Bot) reconcileScheduledRules(running map[int64]scheduledHandle) {
-	rules, err := b.rulesUC.ListActiveByTrigger(context.Background(), entity.TriggerScheduled)
-	if err != nil {
-		b.l.Error(fmt.Errorf("reconcileScheduledRules: %w", err))
-		return
+	var rules []entity.DeliveryRule
+
+	for _, trigger := range []string{entity.TriggerScheduled, entity.TriggerDigest} {
+		active, err := b.rulesUC.ListActiveByTrigger(context.Background(), trigger)
+		if err != nil {
+			// Reconciling with half the rules would stop the other half, so a
+			// failed read leaves everything running as it was.
+			b.l.Error(fmt.Errorf("reconcileScheduledRules %s: %w", trigger, err))
+
+			return
+		}
+
+		rules = append(rules, active...)
 	}
 
 	seen := make(map[int64]struct{}, len(rules))
@@ -469,8 +479,9 @@ func (b *Bot) reconcileScheduledRules(running map[int64]scheduledHandle) {
 		ctx, cancel := context.WithCancel(context.Background())
 		running[rule.ID] = scheduledHandle{cancel: cancel, sig: sig}
 		go b.runScheduledRule(ctx, rule)
-		b.vlog("schedule manager: started rule %d (interval=%s channel=%s albums=%s)",
-			rule.ID, rule.SendInterval, rule.ChannelID, rule.AlbumFilter.Describe())
+
+		b.vlog("schedule manager: started %s rule %d (interval=%s channel=%s albums=%s)",
+			rule.TriggerType, rule.ID, rule.SendInterval, rule.ChannelID, rule.AlbumFilter.Describe())
 	}
 
 	for id, h := range running {
@@ -482,8 +493,9 @@ func (b *Bot) reconcileScheduledRules(running map[int64]scheduledHandle) {
 	}
 }
 
-// runScheduledRule fires one scheduled rule on its schedule (a Go duration or a
-// cron expression) until its context or the bot's stop channel is canceled.
+// runScheduledRule fires one rule on its schedule (a Go duration or a cron
+// expression) until its context or the bot's stop channel is canceled. A
+// scheduled rule posts an album on each tick, a digest rule its recap.
 func (b *Bot) runScheduledRule(ctx context.Context, rule entity.DeliveryRule) {
 	spec, err := schedulespec.Parse(rule.SendInterval)
 	if err != nil {
@@ -499,11 +511,7 @@ func (b *Bot) runScheduledRule(ctx context.Context, rule entity.DeliveryRule) {
 		timer := time.NewTimer(time.Until(next))
 		select {
 		case <-timer.C:
-			_, _ = b.doScheduledSend(
-				sendContext{RuleName: rule.Name, ChannelID: rule.ChannelID},
-				rule.HistorySize,
-				entity.MergeMessageStyle(b.appStyle(context.Background()), rule.Style()),
-				rule.AlbumFilter)
+			b.fireScheduledRule(&rule, next)
 		case <-ctx.Done():
 			timer.Stop()
 			return
@@ -511,6 +519,25 @@ func (b *Bot) runScheduledRule(ctx context.Context, rule entity.DeliveryRule) {
 			timer.Stop()
 			return
 		}
+	}
+}
+
+// fireScheduledRule runs one tick of rule. firedAt is the tick it was due at,
+// which a digest needs to know which period it covers.
+func (b *Bot) fireScheduledRule(rule *entity.DeliveryRule, firedAt time.Time) {
+	if rule.TriggerType == entity.TriggerDigest {
+		b.doDigestSend(rule, firedAt)
+
+		return
+	}
+	// doScheduledSend logs and records its own failure; a timer has nobody
+	// else to hand it to.
+	if _, err := b.doScheduledSend(
+		sendContext{RuleName: rule.Name, ChannelID: rule.ChannelID},
+		rule.HistorySize,
+		entity.MergeMessageStyle(b.appStyle(context.Background()), rule.Style()),
+		rule.AlbumFilter); err != nil {
+		b.vlog("schedule rule %d: send failed: %v", rule.ID, err)
 	}
 }
 

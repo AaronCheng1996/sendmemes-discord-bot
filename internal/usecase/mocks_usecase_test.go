@@ -12,6 +12,7 @@ package usecase_test
 import (
 	context "context"
 	reflect "reflect"
+	time "time"
 
 	entity "github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	repo "github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
@@ -525,6 +526,57 @@ func (m *MockRules) Update(ctx context.Context, id int64, rule entity.DeliveryRu
 func (mr *MockRulesMockRecorder) Update(ctx, id, rule any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockRules)(nil).Update), ctx, id, rule)
+}
+
+// MockDigests is a mock of Digests interface.
+type MockDigests struct {
+	ctrl     *gomock.Controller
+	recorder *MockDigestsMockRecorder
+	isgomock struct{}
+}
+
+// MockDigestsMockRecorder is the mock recorder for MockDigests.
+type MockDigestsMockRecorder struct {
+	mock *MockDigests
+}
+
+// NewMockDigests creates a new mock instance.
+func NewMockDigests(ctrl *gomock.Controller) *MockDigests {
+	mock := &MockDigests{ctrl: ctrl}
+	mock.recorder = &MockDigestsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockDigests) EXPECT() *MockDigestsMockRecorder {
+	return m.recorder
+}
+
+// MarkFired mocks base method.
+func (m *MockDigests) MarkFired(ruleID int64, until time.Time) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "MarkFired", ruleID, until)
+}
+
+// MarkFired indicates an expected call of MarkFired.
+func (mr *MockDigestsMockRecorder) MarkFired(ruleID, until any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkFired", reflect.TypeOf((*MockDigests)(nil).MarkFired), ruleID, until)
+}
+
+// Summarize mocks base method.
+func (m *MockDigests) Summarize(ctx context.Context, rule *entity.DeliveryRule, firedAt time.Time) (entity.DigestSummary, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Summarize", ctx, rule, firedAt)
+	ret0, _ := ret[0].(entity.DigestSummary)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Summarize indicates an expected call of Summarize.
+func (mr *MockDigestsMockRecorder) Summarize(ctx, rule, firedAt any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Summarize", reflect.TypeOf((*MockDigests)(nil).Summarize), ctx, rule, firedAt)
 }
 
 // MockAppSettings is a mock of AppSettings interface.

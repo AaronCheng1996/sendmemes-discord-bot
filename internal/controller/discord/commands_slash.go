@@ -74,12 +74,13 @@ var slashCommands = []*discordgo.ApplicationCommand{
 						Description: "When the rule fires", Required: true,
 						Choices: []*discordgo.ApplicationCommandOptionChoice{
 							{Name: "scheduled", Value: "scheduled"},
+							{Name: "digest", Value: "digest"},
 							{Name: "new_album", Value: "new_album"},
 							{Name: "new_files", Value: "new_files"},
 						},
 					},
 					{Type: discordgo.ApplicationCommandOptionChannel, Name: "channel", Description: "Target channel", Required: true},
-					{Type: discordgo.ApplicationCommandOptionString, Name: "interval", Description: `Scheduled only: Go duration, e.g. "6h"`},
+					{Type: discordgo.ApplicationCommandOptionString, Name: "interval", Description: `Scheduled and digest: Go duration or cron, e.g. "6h"`},
 					{Type: discordgo.ApplicationCommandOptionInteger, Name: "history_size", Description: "Scheduled only: exclude this many recent albums"},
 					{Type: discordgo.ApplicationCommandOptionString, Name: "name", Description: "Optional label"},
 				},
@@ -569,8 +570,12 @@ func formatRuleLine(r entity.DeliveryRule) string {
 		label = "(unnamed)"
 	}
 	extra := ""
-	if r.TriggerType == entity.TriggerScheduled {
+
+	switch r.TriggerType {
+	case entity.TriggerScheduled:
 		extra = fmt.Sprintf(" every %s, history %d", r.SendInterval, r.HistorySize)
+	case entity.TriggerDigest:
+		extra = " every " + r.SendInterval
 	}
 	return fmt.Sprintf("• #%d [%s] %s → <#%s>%s (%s)", r.ID, r.TriggerType, label, r.ChannelID, extra, status)
 }

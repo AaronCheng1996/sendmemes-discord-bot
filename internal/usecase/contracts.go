@@ -3,6 +3,7 @@ package usecase
 
 import (
 	"context"
+	"time"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
@@ -101,6 +102,18 @@ type (
 		// FirstScheduledChannel returns the channel and history size of the first
 		// enabled scheduled rule, used as a default target for manual triggers.
 		FirstScheduledChannel(ctx context.Context) (channelID string, historySize int, found bool, err error)
+	}
+
+	// Digests builds the recap a digest rule posts.
+	Digests interface {
+		// Summarize reports what rule's scope gained in the period ending now.
+		// firedAt is the schedule tick being served (now, for a preview); the
+		// period starts at the rule's previous fire when this process has seen
+		// one, otherwise at the schedule's previous tick before firedAt.
+		Summarize(ctx context.Context, rule *entity.DeliveryRule, firedAt time.Time) (entity.DigestSummary, error)
+		// MarkFired records that rule's digest went out covering up to until,
+		// so the next one starts there. Previews must not call it.
+		MarkFired(ruleID int64, until time.Time)
 	}
 
 	// AppSettings exposes global runtime settings.

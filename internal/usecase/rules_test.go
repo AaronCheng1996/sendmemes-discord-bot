@@ -127,3 +127,30 @@ func TestRulesEnsureSeeded(t *testing.T) {
 		{TriggerType: entity.TriggerNewFiles, ChannelID: "c"},
 	}))
 }
+
+func TestRulesDigestNeedsAnIntervalAndIsDecorated(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	repo := NewMockDeliveryRulesRepo(ctrl)
+	uc := rulesuc.New(repo)
+	ctx := context.Background()
+
+	// A digest fires on a schedule, so it needs an interval like a scheduled rule.
+	_, err := uc.Create(ctx, entity.DeliveryRule{TriggerType: entity.TriggerDigest, ChannelID: "c1"})
+	require.Error(t, err)
+
+	repo.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, r entity.DeliveryRule) (entity.DeliveryRule, error) {
+			require.Equal(t, entity.TriggerDigest, r.TriggerType)
+			require.Equal(t, "0 9 * * 1", r.SendInterval, "the interval must survive normalize")
+			r.ID = 9
+
+			return r, nil
+		})
+
+	out, err := uc.Create(ctx, entity.DeliveryRule{TriggerType: " digest ", ChannelID: "c1", SendInterval: "0 9 * * 1"})
+	require.NoError(t, err)
+	require.NotNil(t, out.NextRunAt, "a digest rule gets a computed next run like a scheduled one")
+	require.Equal(t, "at 09:00 every Monday", out.ScheduleDescription)
+}

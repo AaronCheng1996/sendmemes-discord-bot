@@ -289,15 +289,26 @@ func albumEmbed(album entity.Album, thumbURL string, m renderedMessage) *discord
 // resolveEmbedColor parses a "#rrggbb" override, falling back to the send
 // mode's accent colour when it is empty or malformed.
 func resolveEmbedColor(hex string, mode entity.AlbumSendMode) int {
+	if v, ok := parseHexColor(hex); ok {
+		return v
+	}
+
+	return embedColor(mode)
+}
+
+// parseHexColor reads a "#rrggbb" color, reporting false when it is empty or
+// malformed so the caller can pick its own fallback.
+func parseHexColor(hex string) (int, bool) {
 	hex = strings.TrimPrefix(strings.TrimSpace(hex), "#")
 	if hex == "" {
-		return embedColor(mode)
+		return 0, false
 	}
 	v, err := strconv.ParseInt(hex, 16, 32)
 	if err != nil || v < 0 {
-		return embedColor(mode)
+		return 0, false
 	}
-	return int(v)
+
+	return int(v), true
 }
 
 // sendStyled delivers one album message in whichever shape the resolved style

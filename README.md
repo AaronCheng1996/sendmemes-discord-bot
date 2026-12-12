@@ -72,14 +72,13 @@ other options.
     window resets once every album has cycled through).
   - `new_album` / `new_files` — when a pCloud sync discovers a new album, or
     new files in an existing album, post the new media to the rule's channel.
+  - `digest` — every `send_interval`, post a recap of what the library gained
+    since the previous digest instead of an album (see [Digest rules](#digest-rules)).
 
   Rules are managed from the admin UI or the `/schedule` slash/prefix command
-  (`list` / `add` / `remove`). A scheduled goroutine per rule is reconciled
-  from the DB every ~30s. **Known limitation:** the reconciler compares only
-  `send_interval`, `history_size` and `channel_id`, so editing a rule's
-  *styling* (title, body, embed options, name) does not reach the running
-  goroutine until one of those three also changes or the bot restarts. App-wide
-  defaults are re-read on every send and are not affected. Env
+  (`list` / `add` / `remove`). A goroutine per `scheduled` and `digest` rule is
+  reconciled from the DB every ~30s; any edit to a rule (interval, channel,
+  styling, album scope) restarts its goroutine within that window. Env
   (`DISCORD_CHANNEL_ID`, `DISCORD_NOTIFY_CHANNEL_ID`) seeds default rules once
   when the table is empty.
 - **Typed delivery** — each album's `send_mode` controls the message format:
@@ -367,6 +366,8 @@ Discovery notifications (`new_album` / `new_files`) additionally get:
 🆕 {album}: +{new_total} new (now {album_total})
 ```
 
+Digest rules get their own set — see [Digest rules](#digest-rules).
+
 A placeholder outside its context — `{new_images}` in a scheduled send, or a
 typo — is left in the message verbatim rather than rendering as `0`, so a
 mistake is visible instead of quietly wrong. `{album_*}` behaves the same way if
@@ -421,6 +422,53 @@ Post a fixed, cover-less run of pages in filename order:
 the album to `Custom` when you need them; `caption`, `nsfw` and `batch_size`
 apply in every mode. An album is the top style layer, so its `caption` and
 `title` win over the rule's.
+
+### Digest rules
+
+A rule with `trigger_type: "digest"` posts a recap on its `send_interval` (a Go
+duration such as `168h`, or a cron expression such as `0 9 * * 1` for Monday
+09:00) instead of an album. It honors the rule's album scope and message style
+like any other rule; `history_size` does not apply.
+
+Each digest covers the time since the rule's previous digest. The first one
+after a start (and every one after a restart, since the bot keeps that marker in
+memory) reaches back to the schedule's previous tick: one interval for a
+duration, the previous cron time for a cron expression. A digest that fails to
+post leaves the marker where it was, so the next one still covers that period.
+
+A period in which nothing arrived still posts ("Nothing new this time.", plus
+the top albums and library totals): a digest that silently skips a week cannot
+be told apart from a bot that stopped working. The **Test** button posts the
+digest of the period so far without moving the marker.
+
+With no title or body configured a digest uses a built-in layout (embed by
+default): a `📰 Digest · {period}` headline, a line of what arrived, the new
+albums, the existing albums that grew, the top rated, and the library totals.
+Its placeholders:
+
+| Placeholder | Replaced with |
+|---|---|
+| `{period}` | The period, e.g. `12/05 – 12/12` (clock times when it is under a day, years when it crosses one) |
+| `{period_start}` / `{period_end}` | Its bounds, `2006-01-02 15:04` |
+| `{new_album_count}` | Albums created in the period |
+| `{new_image_count}` / `{new_video_count}` / `{new_file_count}` | Files that arrived in the period, in new and existing albums alike |
+| `{new_albums}` | One line per new album with what it holds, at most 10, then `…and N more` |
+| `{updated_album_count}` / `{updated_albums}` | Existing albums that gained files, and the same kind of list with what each gained |
+| `{sent_album_count}` | Albums that had a scheduled post in the period |
+| `{top_albums}` | The 5 best-rated albums in scope, `1. Name (rating)` per line; albums nobody has reacted to are left out |
+| `{library_albums}` / `{library_images}` / `{library_videos}` / `{library_total}` | What the rule's scope holds now |
+| `{rule}` / `{channel}` / `{date}` / `{time}` / `{datetime}` / `{weekday}` | As everywhere else |
+
+An empty list renders as `none`. Album placeholders (`{album}`, `{rating}`, …)
+are not part of a digest and stay verbatim. Dates are shown in the bot
+process's time zone, the same one cron schedules use.
+
+```text
+Week of {period}: {new_album_count} new albums, +{new_file_count} files
+{new_albums}
+```
+
+Each digest is recorded in `task_runs` with source `digest`.
 
 ### Media sources
 
@@ -574,7 +622,7 @@ people should stick with the default `docker-compose.yml`.
 
 `migrations/` holds incremental, ordered SQL files
 (`00000N_<name>.{up,down}.sql`); `000001_init` is the baseline schema and the
-eight files after it layer on top. They apply automatically when the bot is
+files after it layer on top. They apply automatically when the bot is
 built with the `migrate` build tag (the default in the Dockerfile and
 `make run`). To reset a dev database from scratch:
 
@@ -660,9 +708,6 @@ web                     # the viewing site (git submodule)
 - Move the remaining in-code tunables (`albumBatchSize`, `reactMapMaxSize`,
   `downloadTimeout`, `maxSyncNotifyMessages`, `scheduleReconcileInterval`) to
   env when deployments need to differ.
-- **Rule style edits do not reach a running scheduled goroutine** — put
-  `message_style` and `name` into `scheduledRuleSig`, or re-read the rule at
-  fire time instead of capturing it at goroutine start.
 - `downloadPool` skips individual download failures with only a log line, so a
   flaky fetch looks the same as an album that had fewer images. Report them the
   way oversized files are reported.

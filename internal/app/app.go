@@ -19,6 +19,7 @@ import (
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/webapi"
 	adminuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/admin"
 	appsettingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/appsettings"
+	digestuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/digest"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/images"
 	jobsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/jobs"
 	rulesuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/rules"
@@ -49,6 +50,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	adminAuditRepo := persistent.NewAdminAuditRepo(pg)
 	syncEventsRepo := persistent.NewSyncEventsRepo(pg)
 	taskRunsRepo := persistent.NewTaskRunsRepo(pg)
+	digestRepo := persistent.NewDigestRepo(pg)
 	systemRepo := persistent.NewSystemRepo(pg)
 
 	// MediaSource (pCloud or local filesystem) + sync use case
@@ -68,6 +70,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	rulesUseCase := rulesuc.New(deliveryRulesRepo)
 	appSettingsUseCase := appsettingsuc.New(appSettingsRepo, cfg.PCloud.SyncInterval, cfg.Ingest.APIKey)
 	taskRunsUseCase := taskrunsuc.New(taskRunsRepo)
+	digestUseCase := digestuc.New(digestRepo)
 
 	// Seed env-derived defaults once (no-op when rows already exist).
 	seedCtx := context.Background()
@@ -79,7 +82,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	}
 
 	// Discord Bot
-	discordBot, err := discord.NewBot(cfg, l, imagesUseCase, syncUseCase, rulesUseCase, appSettingsUseCase, taskRunsUseCase)
+	discordBot, err := discord.NewBot(cfg, l, imagesUseCase, syncUseCase, rulesUseCase, appSettingsUseCase, taskRunsUseCase, digestUseCase)
 	if err != nil {
 		l.Fatal(fmt.Errorf("app - Run - discord.NewBot: %w", err))
 	}

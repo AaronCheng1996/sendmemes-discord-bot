@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -14,10 +15,14 @@ const (
 	TriggerNewFiles = "new_files"
 	// TriggerScheduled fires every SendInterval with a random album.
 	TriggerScheduled = "scheduled"
+	// TriggerDigest fires every SendInterval with a recap of what the library
+	// gained since the previous fire, instead of an album.
+	TriggerDigest = "digest"
 )
 
 // DeliveryRule is one configurable Discord delivery rule. Scheduled rules post a
-// random album every SendInterval; new_album / new_files rules post freshly
+// random album every SendInterval; digest rules post a recap of the period on
+// the same kind of schedule; new_album / new_files rules post freshly
 // discovered media when a sync run reports it.
 type DeliveryRule struct {
 	ID           int64  `json:"id"`
@@ -25,7 +30,7 @@ type DeliveryRule struct {
 	GuildID      string `json:"guild_id"`
 	TriggerType  string `json:"trigger_type"`
 	ChannelID    string `json:"channel_id"`
-	SendInterval string `json:"send_interval,omitempty"` // scheduled only
+	SendInterval string `json:"send_interval,omitempty"` // scheduled and digest
 	HistorySize  int    `json:"history_size"`            // scheduled only
 	Enabled      bool   `json:"enabled"`
 	// MessageStyle overrides the app defaults for this rule's posts. Unset
@@ -38,21 +43,32 @@ type DeliveryRule struct {
 	CreatedAt   time.Time       `json:"created_at,omitempty"`
 	UpdatedAt   time.Time       `json:"updated_at,omitempty"`
 
-	// NextRunAt and ScheduleDescription are computed on read for scheduled
-	// rules (never persisted) so the UI can show when a rule will next fire.
+	// NextRunAt and ScheduleDescription are computed on read for the rules that
+	// fire on a schedule (never persisted) so the UI can show when a rule will
+	// next fire.
 	NextRunAt           *time.Time `json:"next_run_at,omitempty"`
 	ScheduleDescription string     `json:"schedule_description,omitempty"`
 }
+
+// ErrInvalidTriggerType is returned by ParseTriggerType for an unknown trigger.
+var ErrInvalidTriggerType = errors.New("invalid trigger type")
 
 // ParseTriggerType validates a trigger-type string.
 func ParseTriggerType(s string) (string, error) {
 	t := strings.TrimSpace(s)
 	switch t {
-	case TriggerNewAlbum, TriggerNewFiles, TriggerScheduled:
+	case TriggerNewAlbum, TriggerNewFiles, TriggerScheduled, TriggerDigest:
 		return t, nil
 	default:
-		return "", fmt.Errorf("invalid trigger type: %q (want new_album, new_files, or scheduled)", s)
+		return "", fmt.Errorf("%w: %q (want new_album, new_files, scheduled, or digest)", ErrInvalidTriggerType, s)
 	}
+}
+
+// TriggerFiresOnSchedule reports whether rules of this trigger type run off
+// their send_interval rather than off a sync event. Those are the rules that
+// need a valid interval and get a computed next run.
+func TriggerFiresOnSchedule(trigger string) bool {
+	return trigger == TriggerScheduled || trigger == TriggerDigest
 }
 
 // SyncEventTriggerType maps a sync event type to the delivery-rule trigger that
