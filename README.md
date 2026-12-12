@@ -22,6 +22,9 @@ rules, and sync status.
 - **A site for looking at it all** — a phone-first feed of daily picks and an
   album browser, with accounts for your friends
   ([sendmemes-web](https://github.com/AaronCheng1996/sendmemes-web)).
+- **Search memes by what they say** — a sidecar reads the text in every
+  picture on your own machine, and the site finds pictures by it
+  ([Text in pictures](#text-in-pictures-ocr)).
 - **Engagement built in** — reaction-based album ratings, an auto 👍 on every
   post, and a `/album_stats` leaderboard.
 
@@ -317,7 +320,7 @@ noticed by someone who can fix it rather than sitting in a log. It alerts on:
 
 - any `task_runs` row that ends `failed` — its own syncs, scheduled sends and
   digests, and whatever reports through `/v1/runs` (the crawler, the backup
-  sidecar);
+  and OCR sidecars);
 - a sync whose scan returned no media at all (`sync` / `empty scan`), which
   succeeds as far as the run log is concerned but almost always means broken
   credentials or a wrong root folder;
@@ -527,7 +530,15 @@ Each digest is recorded in `task_runs` with source `digest`.
   and `send_config_json` (Custom mode overrides)
 - Images CRUD (`/images`, optional `album_id` scope; rows carry `kind` and
   `size_bytes`). Soft-deleted rows are hidden unless `include_deleted=1`, as
-  missing albums are on `/albums` unless `include_missing=1`
+  missing albums are on `/albums` unless `include_missing=1`. The text read
+  off a picture filters it with `filter_field=text&filter_q=...`
+- Text in pictures ([Text in pictures](#text-in-pictures-ocr)):
+  `GET /image-text/status` (how many pictures are read, with text, failed,
+  given up, corrected and still waiting, plus the last run),
+  `POST /image-text/reset` (`{"scope": "failed"}`, the default, queues failed
+  and given-up pictures again; `"all"` re-reads everything not corrected by
+  hand) and `GET`/`PATCH /images/:id/text` (`{"text": "..."}`) to read or
+  correct one picture's text. Both writes go to the audit trail
 - Delivery rules CRUD (`/delivery-rules`) — including per-rule
   `message_style` (format, title, body and the embed options), `album_filter`
   and `selection` (`uniform` or `rating`; omitted or empty means `uniform`,
@@ -560,6 +571,11 @@ Each digest is recorded in `task_runs` with source `digest`.
 - Aggregated system status (DB ping + Discord session + sync interval + rule
   count + next scheduled run + last sync time + album/image/video counts) at
   `/system/status`
+- Overview (`GET /overview?tz=Asia/Taipei`) — the dashboard's front page in one
+  call: today's sends in `tz` (done, failed, running and still to come, with
+  the albums the next draw is most likely to pick), the runs that failed in the
+  last 7 days, health, library totals with today's new files, a 7-day daily
+  series and the latest sync events
 - Library stats (`GET /stats?days=30&tz=Asia/Taipei`) — the dashboard's
   statistics page in one call: library totals, per-folder totals grouped at
   the shallowest level of the albums' source paths that splits the library in
@@ -613,6 +629,7 @@ forwarded, which is what lets a video seek. See
 | `GET /v1/viewer/albums/:id` | One album with all of its media, cover first, then natural filename order |
 | `POST /v1/viewer/albums/:id/like` | +1 `positive_rating` |
 | `GET /v1/viewer/feed?limit=` | Random files from across the library |
+| `GET /v1/viewer/search?q=&offset=&limit=` | Pictures whose [text](#text-in-pictures-ocr) contains `q`, newest first: `{id, album_id, text}` in the paginated envelope. Case, spaces and full-width forms do not matter, and Traditional finds Simplified |
 | `GET /v1/viewer/media/:id/:variant` | The signed media proxy (no key header; URLs come from the routes above) |
 
 ### Other endpoints
@@ -738,6 +755,77 @@ an empty database (`createdb` first) to inspect it without touching the live
 one. Keep the backup image's major version at or above the server's — pg_dump
 refuses to dump a newer server.
 
+## Text in pictures (OCR)
+
+Both compose files run an `ocr` service (image `sendmemes-ocr`, built from
+`ocr/`) that reads the text in every picture, so the viewing site can find a
+meme by what it says. It runs [RapidOCR](https://github.com/RapidAI/RapidOCR)
+on the same machine: no picture goes to an outside service, and onnxruntime's
+usage telemetry, which is on by default, is switched off
+(`ORT_DISABLE_TELEMETRY=1`). Videos are not read.
+
+It is an ingest client of the bot, like the backup service. It asks the bot
+which pictures are still unread, fetches each one through the bot, and sends
+the text back; the bot stores it in `image_texts` and does the searching. The
+worker keeps no state, so it can be restarted or rebuilt at any time.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `OCR_MODEL` | `v6-small` | `v6-small` (PP-OCRv6 small) or `v5-mobile` (PP-OCRv5 mobile: about twice as fast, drops the odd character). The image carries both |
+| `OCR_INTERVAL` | `5m` | How often to look for unread pictures. A full batch goes straight on to the next one |
+| `OCR_BATCH` | `100` | Pictures per batch, which is one row in the run log |
+| `OCR_MIN_SCORE` | `0.5` | Text the recognizer is less sure of than this is dropped |
+| `OCR_THREADS` | `1` | onnxruntime threads. The compose files cap the container at one CPU and 1 GB |
+| `OCR_INGEST_KEY` | `INGEST_API_KEY` | Set it if the ingest key was rotated on the dashboard |
+| `OCR_BOT_URL` | the bot's container | Where the bot is |
+
+Each picture is read at no more than 1280 px on its longest side (the first
+frame of a GIF, transparency flattened onto white), and its text boxes are
+joined into lines in reading order. Simplified Chinese also gets a Traditional
+copy (OpenCC `s2twp`), so either script finds it. Search ignores case, spaces
+and full-width forms, because OCR splits and spaces text unpredictably.
+
+**How long it takes.** On one core a picture takes 1.5 to 3 seconds, so a
+library of 5,000 pictures takes a few hours the first time; after that only new
+uploads are read. Progress is on the dashboard's Settings page. Every batch
+that had work is one row in the run log (source `image_text`); a pass with
+nothing to do writes nothing.
+
+**When a picture fails.** A file that is not a readable image is recorded as
+failed, tried three times in all and then given up; it never fails the run.
+Three pictures in a row that the media source could not deliver, or that the
+recognizer failed on, stop the batch and fail the run, which raises an alert:
+that usually means pCloud is down. Those pictures count their attempt too, so a
+file the source can never deliver is given up instead of blocking the queue.
+**Retry failed** on the Settings page queues failed and given-up pictures
+again; **Read everything again** is for after changing `OCR_MODEL`. Text
+corrected by hand on the Images page is never overwritten.
+
+**Why this model.** Measured on 44 memes from a real library (Traditional and
+Simplified Chinese, English, Japanese, screenshots of posts), one thread on a
+laptop:
+
+| Setup | Per picture | What it read |
+|---|---|---|
+| PP-OCRv6 small at 1280 px (default) | 2.7 s | The same text as at 2000 px in 39 of 44; the rest differ only in stray marks on pictures without text |
+| PP-OCRv6 small at 2000 px | 7.1 s | The best: near-perfect English and Traditional Chinese, Simplified as written |
+| PP-OCRv5 mobile at 2000 px | 3.4 s | Close, but drops characters: 可以畫隻兔拿著巨化 for 可以畫一隻兔子拿著巨大化 |
+| PP-OCRv4 mobile, `chinese_cht`, at 2000 px | 3.0 s | Garbled Chinese and English |
+
+In the container, limited to one CPU, the default took about 1.5 s a picture.
+A bump of rapidocr or onnxruntime in `ocr/requirements.txt` can change what
+gets read, so compare again before taking one. `docker build ./ocr` reads a
+test line with every model and fails if it cannot; that is also what bakes the
+models into the image, so a running container never downloads one.
+
+The worker's side of the API, behind `INGEST_API_KEY`:
+
+| Route | Purpose |
+|---|---|
+| `GET /v1/image-text/pending?limit=100` | `{items: [{image_id, name}], remaining}`: pictures never read, or failed fewer than three times, newest first. Videos, deleted files and missing albums are left out |
+| `GET /v1/image-text/media/:id` | The original file, streamed through the bot; `502` when the media source could not deliver it |
+| `PUT /v1/image-text/:id` | `{status, text, text_hant, engine, error}` with `status` `done` or `failed`; returns `{saved}`, which is false for a picture whose text was corrected by hand |
+
 ## Database migrations
 
 `migrations/` holds incremental, ordered SQL files
@@ -815,6 +903,7 @@ internal/repo
     localfs             # local filesystem MediaSource (MEDIA_SOURCE=local)
 internal/entity         # domain types
 migrations              # incremental SQL migrations
+ocr                     # the OCR sidecar (Python, RapidOCR)
 pkg/{httpserver,logger,postgres,schedulespec}
 sample                  # default fallback image (embedded)
 ui                      # Vue 3 admin dashboard (git submodule)

@@ -204,6 +204,34 @@ services:
     networks:
       - shared_net
 
+  # Reads the text in the pictures so the web site can search them, with
+  # RapidOCR on this machine: no picture leaves the host. Every pass that had
+  # work is reported to the bot's run log (source "image_text"). The first pass
+  # over an existing library keeps one core busy for hours; after that it only
+  # sees new uploads. Progress: the dashboard's Settings page.
+  ocr:
+    image: aaron850130/sendmemes-ocr:latest
+    container_name: sendmemes-ocr
+    environment:
+      # By container name, like web's BOT_URL.
+      OCR_BOT_URL: ${OCR_BOT_URL:-http://sendmemes-discord-bot:8080}
+      # Set OCR_INGEST_KEY if the ingest key was rotated on the dashboard.
+      OCR_INGEST_KEY: ${OCR_INGEST_KEY:-${INGEST_API_KEY}}
+      # v6-small reads best; v5-mobile is about twice as fast.
+      OCR_MODEL: ${OCR_MODEL:-v6-small}
+      OCR_INTERVAL: ${OCR_INTERVAL:-5m}
+      TZ: ${TZ:-Asia/Taipei}
+    depends_on:
+      - app
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: '1Gb'
+    restart: unless-stopped
+    networks:
+      - shared_net
+
 volumes:
   # Accounts (accounts.json, worth backing up) and the picture cache.
   web_data:

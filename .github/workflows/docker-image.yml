@@ -10,6 +10,7 @@ env:
   BACKEND_IMAGE: sendmemes-discord-bot
   UI_IMAGE: sendmemes-ui
   WEB_IMAGE: sendmemes-web
+  OCR_IMAGE: sendmemes-ocr
 
 jobs:
   build-and-push:
@@ -52,3 +53,12 @@ jobs:
           docker push "$DOCKER_HUB_USERNAME/$WEB_IMAGE:${IMAGE_TAG}"
           docker tag "$DOCKER_HUB_USERNAME/$WEB_IMAGE:${IMAGE_TAG}" "$DOCKER_HUB_USERNAME/$WEB_IMAGE:latest"
           docker push "$DOCKER_HUB_USERNAME/$WEB_IMAGE:latest"
+
+      # The build reads a test line with every OCR model, so it fails here
+      # rather than in production if the OCR cannot read.
+      - name: Build and Push OCR
+        run: |
+          docker build -t "$DOCKER_HUB_USERNAME/$OCR_IMAGE:${IMAGE_TAG}" ./ocr
+          docker push "$DOCKER_HUB_USERNAME/$OCR_IMAGE:${IMAGE_TAG}"
+          docker tag "$DOCKER_HUB_USERNAME/$OCR_IMAGE:${IMAGE_TAG}" "$DOCKER_HUB_USERNAME/$OCR_IMAGE:latest"
+          docker push "$DOCKER_HUB_USERNAME/$OCR_IMAGE:latest"

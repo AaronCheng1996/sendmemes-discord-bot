@@ -29,3 +29,7 @@ tmp/
 
 # Database dumps written by the backup service (BACKUP_DIR)
 backups/
+
+# Python (the ocr sidecar)
+__pycache__/
+*.pyc

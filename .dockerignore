@@ -2,6 +2,7 @@
 .git
 .github
 nginx
+ocr
 web
 
 .dockerignore
