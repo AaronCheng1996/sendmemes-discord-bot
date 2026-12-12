@@ -115,3 +115,60 @@ func TestCronSpecNext(t *testing.T) {
 		t.Fatalf("cron Next(next day) = %v, want %v", got2, want2)
 	}
 }
+
+// mustParse parses s or fails the test.
+func mustParse(t *testing.T, s string) Spec {
+	t.Helper()
+
+	spec, err := Parse(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return spec
+}
+
+// upcomingBase is a fixed instant in UTC, so cron ticks do not depend on the
+// machine's zone.
+func upcomingBase() time.Time { return time.Date(2026, 12, 12, 10, 30, 0, 0, time.UTC) }
+
+func TestUpcomingDuration(t *testing.T) {
+	t.Parallel()
+
+	base := upcomingBase()
+	got := Upcoming(mustParse(t, "6h"), base, 3)
+
+	want := []time.Time{base.Add(6 * time.Hour), base.Add(12 * time.Hour), base.Add(18 * time.Hour)}
+	if len(got) != len(want) {
+		t.Fatalf("Upcoming(6h) = %v, want %v", got, want)
+	}
+
+	for i := range want {
+		if !got[i].Equal(want[i]) {
+			t.Fatalf("Upcoming(6h)[%d] = %v, want %v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestUpcomingCron(t *testing.T) {
+	t.Parallel()
+
+	got := Upcoming(mustParse(t, "0 */12 * * *"), upcomingBase(), 2)
+	if len(got) != 2 || got[0].Hour() != 12 || got[1].Hour() != 0 || got[1].Day() != 13 {
+		t.Fatalf("Upcoming(0 */12 * * *) = %v, want 12:00 on the 12th then 00:00 on the 13th", got)
+	}
+}
+
+// A spec that never fires again, or a count of zero, yields an empty result
+// rather than zero times.
+func TestUpcomingNothing(t *testing.T) {
+	t.Parallel()
+
+	if got := Upcoming(mustParse(t, "0 0 30 2 *"), upcomingBase(), 5); len(got) != 0 {
+		t.Fatalf("Upcoming(February 30th) = %v, want none", got)
+	}
+
+	if got := Upcoming(mustParse(t, "6h"), upcomingBase(), 0); len(got) != 0 {
+		t.Fatalf("Upcoming(n=0) = %v, want none", got)
+	}
+}

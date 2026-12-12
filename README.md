@@ -454,6 +454,19 @@ apply in every mode. An album is the top style layer, so its `caption` and
   `message_style` (format, title, body and the embed options), `album_filter`
   and `selection` (`uniform` or `rating`; omitted or empty means `uniform`,
   anything else is a `400`)
+- Rule preview (`GET /delivery-rules/:id/preview?count=5`) — what a rule will
+  do next: its next `count` fire times (any rule with a `send_interval`;
+  `interval_error` when it does not parse), how many albums its filter covers
+  (`albums_in_scope`), and for a scheduled rule the history window its next
+  draw skips (`recent`, global `last_sent_at` order, `history_size` long),
+  how many albums remain `eligible_albums`, and up to 20 `candidates` with
+  each one's `probability` under the rule's `selection`, most likely first.
+  When the window covers every album in scope, `eligible_albums` is 0 and the
+  candidates are the fallback pool the reset window draws from
+- Schedule preview (`GET /schedule/next-runs?interval=<string>&count=5`) —
+  `{valid, error, description, next_runs}` for a duration or cron string, as if
+  it started now; `count` is 1–20. An interval that does not parse is still a
+  `200` with `valid: false`, since the rule editor asks on every keystroke
 - Sync settings read/update (`/sync-settings`) and manual sync
   (`/sync/trigger-now`)
 - Manual scheduled send (`/schedule/trigger-now`) and per-album test send

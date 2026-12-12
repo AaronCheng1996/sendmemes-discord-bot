@@ -72,6 +72,25 @@ func Parse(s string) (Spec, error) {
 	)
 }
 
+// Upcoming returns the next n fire times of s after the given instant, in
+// order. It stops early when s never fires again (a cron expression such as
+// "0 0 30 2 *"), so the result may hold fewer than n times, or none.
+func Upcoming(s Spec, after time.Time, n int) []time.Time {
+	runs := make([]time.Time, 0, max(n, 0))
+
+	t := after
+	for range n {
+		t = s.Next(t)
+		if t.IsZero() {
+			break
+		}
+
+		runs = append(runs, t)
+	}
+
+	return runs
+}
+
 // Describe returns a short human-readable summary of s (e.g. "every 6h" or
 // "at 09:00 every day"). It covers common duration and cron shapes; anything
 // it doesn't recognize is returned verbatim rather than guessed at.

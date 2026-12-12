@@ -1433,6 +1433,35 @@ func (mr *MockAdminMockRecorder) ListTaskRuns(ctx, q, offset, limit any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTaskRuns", reflect.TypeOf((*MockAdmin)(nil).ListTaskRuns), ctx, q, offset, limit)
 }
 
+// PreviewRule mocks base method.
+func (m *MockAdmin) PreviewRule(ctx context.Context, id int64, count int) (entity.RulePreview, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PreviewRule", ctx, id, count)
+	ret0, _ := ret[0].(entity.RulePreview)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PreviewRule indicates an expected call of PreviewRule.
+func (mr *MockAdminMockRecorder) PreviewRule(ctx, id, count any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewRule", reflect.TypeOf((*MockAdmin)(nil).PreviewRule), ctx, id, count)
+}
+
+// PreviewSchedule mocks base method.
+func (m *MockAdmin) PreviewSchedule(interval string, count int) entity.SchedulePreview {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PreviewSchedule", interval, count)
+	ret0, _ := ret[0].(entity.SchedulePreview)
+	return ret0
+}
+
+// PreviewSchedule indicates an expected call of PreviewSchedule.
+func (mr *MockAdminMockRecorder) PreviewSchedule(interval, count any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewSchedule", reflect.TypeOf((*MockAdmin)(nil).PreviewSchedule), interval, count)
+}
+
 // RecordAudit mocks base method.
 func (m *MockAdmin) RecordAudit(ctx context.Context, actor, action, targetType, targetID string, metadata map[string]any) error {
 	m.ctrl.T.Helper()

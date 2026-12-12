@@ -40,8 +40,10 @@ func NewAdminRoutes(adminGroup fiber.Router, a usecase.Admin, l logger.Interface
 	adminGroup.Patch("/delivery-rules/:id", r.updateRule)
 	adminGroup.Delete("/delivery-rules/:id", r.deleteRule)
 	adminGroup.Post("/delivery-rules/:id/test", r.testRule)
+	adminGroup.Get("/delivery-rules/:id/preview", r.previewRule)
 
 	adminGroup.Post("/schedule/trigger-now", r.triggerScheduleNow)
+	adminGroup.Get("/schedule/next-runs", r.scheduleNextRuns)
 
 	adminGroup.Get("/sync-settings", r.getSyncSettings)
 	adminGroup.Put("/sync-settings", r.putSyncSettings)

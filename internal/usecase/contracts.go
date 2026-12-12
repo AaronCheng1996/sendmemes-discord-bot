@@ -220,6 +220,15 @@ type (
 		CreateRule(ctx context.Context, rule entity.DeliveryRule, actor string) (entity.DeliveryRule, error)
 		UpdateRule(ctx context.Context, id int64, rule entity.DeliveryRule, actor string) (entity.DeliveryRule, error)
 		DeleteRule(ctx context.Context, id int64, actor string) error
+		// PreviewRule shows what a rule will do next: its upcoming fire times
+		// and, for a scheduled rule, the history window and the albums its next
+		// draw could pick with their odds. count is how many fire times (1-20,
+		// default 5). Wraps entity.ErrRuleNotFound for an unknown id.
+		PreviewRule(ctx context.Context, id int64, count int) (entity.RulePreview, error)
+		// PreviewSchedule reports whether a schedule string parses, how it
+		// reads and its next count fire times. Never fails: invalid input is
+		// reported in the result.
+		PreviewSchedule(interval string, count int) entity.SchedulePreview
 		// Sync settings + manual trigger.
 		GetSyncSettings(ctx context.Context) (entity.AppSettings, error)
 		UpdateSyncSettings(ctx context.Context, interval, actor string) (entity.AppSettings, error)

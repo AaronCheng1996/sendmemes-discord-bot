@@ -105,7 +105,7 @@ func (r *DeliveryRulesRepo) GetByID(ctx context.Context, id int64) (entity.Deliv
 	rule, err := scanDeliveryRule(r.Pool.QueryRow(ctx, sql, args...))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return entity.DeliveryRule{}, fmt.Errorf("DeliveryRulesRepo - GetByID - rule %d not found", id)
+			return entity.DeliveryRule{}, fmt.Errorf("DeliveryRulesRepo - GetByID - rule %d: %w", id, entity.ErrRuleNotFound)
 		}
 		return entity.DeliveryRule{}, fmt.Errorf("DeliveryRulesRepo - GetByID - QueryRow: %w", err)
 	}
