@@ -134,9 +134,11 @@ func (uc *UseCase) GetRandomFromAlbum(ctx context.Context, albumID, limit int) (
 // GetScheduledAlbum draws the album a scheduled send posts: anti-repeat aware
 // (avoiding the excludeN most recently sent albums), restricted to filter's
 // scope so a rule can draw from part of the library, and weighted by
-// selection. Pass the album's ID to MarkAlbumSent after the message is sent.
-func (uc *UseCase) GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.Album, error) {
-	plan, err := uc.PlanScheduledDraw(ctx, excludeN, filter, selection)
+// selection. mode is the rule's send-mode override, and narrows the scope to
+// the albums it can post from (see entity.ForSendMode). Pass the album's ID to
+// MarkAlbumSent after the message is sent.
+func (uc *UseCase) GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection, mode entity.AlbumSendMode) (entity.Album, error) {
+	plan, err := uc.PlanScheduledDraw(ctx, excludeN, filter, selection, mode)
 	if err != nil {
 		return entity.Album{}, fmt.Errorf("ImagesUseCase - GetScheduledAlbum - %w", err)
 	}
@@ -159,7 +161,7 @@ func (uc *UseCase) GetScheduledAlbum(ctx context.Context, excludeN int, filter e
 // album's chance under selection. GetScheduledAlbum picks from it; the rule
 // preview shows it, so the odds the dashboard displays are the ones the
 // scheduler uses.
-func (uc *UseCase) PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.DrawPlan, error) {
+func (uc *UseCase) PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection, mode entity.AlbumSendMode) (entity.DrawPlan, error) {
 	inScope, err := uc.albums.ListDrawCandidates(ctx, filter)
 	if err != nil {
 		return entity.DrawPlan{}, fmt.Errorf("PlanScheduledDraw - ListDrawCandidates: %w", err)
@@ -170,7 +172,7 @@ func (uc *UseCase) PlanScheduledDraw(ctx context.Context, excludeN int, filter e
 		return entity.DrawPlan{}, fmt.Errorf("PlanScheduledDraw - ListRecentlySent: %w", err)
 	}
 
-	return entity.NewDrawPlan(inScope, recent, selection), nil
+	return entity.NewDrawPlan(entity.ForSendMode(inScope, mode), recent, selection), nil
 }
 
 // GetComicPages returns the album's images in reading order for comic delivery:

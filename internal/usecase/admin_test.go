@@ -14,6 +14,7 @@ import (
 
 // adminMocks holds the admin use case's collaborators that its tests program.
 type adminMocks struct {
+	albums   *MockAlbumsRepo
 	rules    *MockRules
 	imagesUC *MockImages
 	audit    *MockAdminAuditRepo
@@ -25,6 +26,7 @@ func adminUseCase(t *testing.T) (*adminuc.UseCase, adminMocks) {
 
 	ctrl := gomock.NewController(t)
 	m := adminMocks{
+		albums:   NewMockAlbumsRepo(ctrl),
 		rules:    NewMockRules(ctrl),
 		imagesUC: NewMockImages(ctrl),
 		audit:    NewMockAdminAuditRepo(ctrl),
@@ -32,7 +34,7 @@ func adminUseCase(t *testing.T) (*adminuc.UseCase, adminMocks) {
 	}
 
 	uc := adminuc.New(
-		NewMockAlbumsRepo(ctrl), NewMockImagesRepo(ctrl), m.imagesUC, m.rules,
+		m.albums, NewMockImagesRepo(ctrl), m.imagesUC, m.rules,
 		NewMockAppSettings(ctrl), m.audit, NewMockSyncEventsRepo(ctrl), NewMockTaskRuns(ctrl),
 		NewMockSystemRepo(ctrl), m.stats, NewMockAdminRuntime(ctrl), NewMockJobs(ctrl), entity.AlbumSendModeRandom,
 	)
@@ -122,10 +124,11 @@ func TestPreviewRuleScheduled(t *testing.T) {
 	m.rules.EXPECT().Get(ctx, int64(4)).Return(entity.DeliveryRule{
 		ID: 4, TriggerType: entity.TriggerScheduled, SendInterval: "0 */12 * * *",
 		HistorySize: 2, Selection: entity.SelectionRating, AlbumFilter: filter,
+		SendMode: entity.AlbumSendModeVideo,
 	}, nil)
 
 	recent := []entity.RecentSend{{AlbumID: 30, AlbumName: "x", LastSentAt: time.Now()}}
-	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 2, filter, entity.SelectionRating).Return(entity.DrawPlan{
+	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 2, filter, entity.SelectionRating, entity.AlbumSendModeVideo).Return(entity.DrawPlan{
 		InScope: 27, Recent: recent, Pool: pool(25),
 	}, nil)
 
@@ -155,7 +158,7 @@ func TestPreviewRuleFallbackPool(t *testing.T) {
 	m.rules.EXPECT().Get(ctx, int64(1)).Return(entity.DeliveryRule{
 		ID: 1, TriggerType: entity.TriggerScheduled, SendInterval: "6h", HistorySize: 10, Selection: entity.SelectionUniform,
 	}, nil)
-	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 10, entity.AlbumPathFilter{}, entity.SelectionUniform).Return(entity.DrawPlan{
+	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 10, entity.AlbumPathFilter{}, entity.SelectionUniform, entity.AlbumSendMode("")).Return(entity.DrawPlan{
 		InScope: 3, Pool: pool(3), Fallback: true,
 	}, nil)
 
@@ -181,7 +184,7 @@ func TestPreviewRuleEventRule(t *testing.T) {
 	m.rules.EXPECT().Get(ctx, int64(2)).Return(entity.DeliveryRule{
 		ID: 2, TriggerType: entity.TriggerNewFiles, AlbumFilter: filter, Selection: entity.SelectionRating,
 	}, nil)
-	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 0, filter, entity.SelectionRating).Return(entity.DrawPlan{
+	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 0, filter, entity.SelectionRating, entity.AlbumSendMode("")).Return(entity.DrawPlan{
 		InScope: 2, Pool: pool(2),
 	}, nil)
 
@@ -212,7 +215,7 @@ func TestPreviewRuleIntervalOnAnotherTrigger(t *testing.T) {
 	m.rules.EXPECT().Get(ctx, int64(9)).Return(entity.DeliveryRule{
 		ID: 9, TriggerType: "digest", SendInterval: "@weekly",
 	}, nil)
-	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 0, entity.AlbumPathFilter{}, entity.SelectionUniform).Return(entity.DrawPlan{InScope: 12}, nil)
+	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 0, entity.AlbumPathFilter{}, entity.SelectionUniform, entity.AlbumSendMode("")).Return(entity.DrawPlan{InScope: 12}, nil)
 
 	got, err := uc.PreviewRule(ctx, 9, 2)
 	require.NoError(t, err)
@@ -232,7 +235,7 @@ func TestPreviewRuleBadInterval(t *testing.T) {
 	m.rules.EXPECT().Get(ctx, int64(5)).Return(entity.DeliveryRule{
 		ID: 5, TriggerType: entity.TriggerScheduled, SendInterval: "sometimes", HistorySize: 1, Selection: entity.SelectionUniform,
 	}, nil)
-	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 1, gomock.Any(), entity.SelectionUniform).Return(entity.DrawPlan{InScope: 1, Pool: pool(1)}, nil)
+	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 1, gomock.Any(), entity.SelectionUniform, gomock.Any()).Return(entity.DrawPlan{InScope: 1, Pool: pool(1)}, nil)
 
 	got, err := uc.PreviewRule(ctx, 5, 5)
 	require.NoError(t, err)
@@ -254,7 +257,7 @@ func TestPreviewRuleErrors(t *testing.T) {
 
 	uc, m = adminUseCase(t)
 	m.rules.EXPECT().Get(ctx, int64(1)).Return(entity.DeliveryRule{ID: 1, TriggerType: entity.TriggerScheduled, SendInterval: "6h"}, nil)
-	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, gomock.Any(), gomock.Any(), gomock.Any()).Return(entity.DrawPlan{}, errBoom)
+	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(entity.DrawPlan{}, errBoom)
 	_, err = uc.PreviewRule(ctx, 1, 5)
 	require.ErrorIs(t, err, errBoom)
 }

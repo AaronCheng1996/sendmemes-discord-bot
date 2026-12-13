@@ -79,7 +79,13 @@ other options.
     likely as one with none, and an unrated album still comes up now and then.
     Selection only changes the odds: the history window, the album filter and
     the missing-album exclusion still decide which albums are in the running,
-    and the window still resets the same way.
+    and the window still resets the same way. The rule's `send_mode` can fix
+    the format of everything it posts (`Random`, `Order`, `Single`, `Video` or
+    `Custom`) whatever each album is set to; empty, the default, lets every
+    album post in its own mode. The album's own `send_config_json` (batch size,
+    caption, NSFW) still applies on top. A rule set to `Video` draws only from
+    albums that hold a video, so a send never lands on an album with nothing to
+    post, and its preview counts only those albums.
   - `new_album` / `new_files` — when a sync discovers a new album, or new
     files in an existing album, post the new media to the rule's channel.
   - `digest` — every `send_interval`, post a recap of what the library gained
@@ -100,8 +106,10 @@ other options.
   `Custom` (batch built from the album's `send_config_json`: `batch_size`,
   `include_cover`, `ordered`, `caption`, `nsfw` — see the Config button on the
   Albums page). `caption` and `nsfw` (spoiler-tagged attachments) apply to
-  every mode, not just `Custom`. Set the mode from the admin UI or the
-  `/album_mode` slash command.
+  every mode, not just `Custom`. Set the mode from the admin UI (one album at
+  a time, or several at once by ticking them on the Albums page) or the
+  `/album_mode` slash command. A scheduled rule may override it for its own
+  posts (see `send_mode` above).
 - **Videos outside Video mode** — an album may hold clips as well as stills, and
   every mode except `Video` treats them as ordinary attachments: Discord renders
   an uploaded video with its own inline player, so a short clip behaves like a
@@ -528,6 +536,15 @@ Each digest is recorded in `task_runs` with source `digest`.
 
 - Albums CRUD (`/albums`) — including per-album `send_mode` (delivery type)
   and `send_config_json` (Custom mode overrides)
+- Batch album edit (`PATCH /albums/batch`) — `{"ids": [...], "send_mode":
+  "Single", "config": {"nsfw": true, "batch_size": 0}}` lays one change over
+  up to 500 albums. `send_mode` omitted or empty keeps each album's own;
+  `config` is merged into each album's send config field by field: a key
+  present replaces that field, a key absent keeps it, `null` resets an
+  inherit-able field (`use_embed`, `include_cover`, `show_*`) and a zero value
+  clears the rest. An unknown key, a wrong type or an id that does not exist
+  is a `400`, and every album is checked before any is written, so a rejected
+  batch changes nothing. One audit entry (`album.batch_update`) covers the batch
 - Images CRUD (`/images`, optional `album_id` scope; rows carry `kind` and
   `size_bytes`). Soft-deleted rows are hidden unless `include_deleted=1`, as
   missing albums are on `/albums` unless `include_missing=1`. The text read
@@ -537,12 +554,15 @@ Each digest is recorded in `task_runs` with source `digest`.
   given up, corrected and still waiting, plus the last run),
   `POST /image-text/reset` (`{"scope": "failed"}`, the default, queues failed
   and given-up pictures again; `"all"` re-reads everything not corrected by
-  hand) and `GET`/`PATCH /images/:id/text` (`{"text": "..."}`) to read or
+  hand; `{"image_ids": [...]}` re-reads just those pictures, up to 500, still
+  keeping hand-corrected text) and `GET`/`PATCH /images/:id/text` (`{"text": "..."}`) to read or
   correct one picture's text. Both writes go to the audit trail
 - Delivery rules CRUD (`/delivery-rules`) — including per-rule
   `message_style` (format, title, body and the embed options), `album_filter`
   and `selection` (`uniform` or `rating`; omitted or empty means `uniform`,
-  anything else is a `400`)
+  anything else is a `400`) and `send_mode` (a scheduled rule's post format:
+  empty for each album's own, or one of the album send modes; anything else is
+  a `400`, and it is cleared on every other trigger)
 - Rule preview (`GET /delivery-rules/:id/preview?count=5`) — what a rule will
   do next: its next `count` fire times (any rule with a `send_interval`;
   `interval_error` when it does not parse), how many albums its filter covers
@@ -798,7 +818,8 @@ recognizer failed on, stop the batch and fail the run, which raises an alert:
 that usually means pCloud is down. Those pictures count their attempt too, so a
 file the source can never deliver is given up instead of blocking the queue.
 **Retry failed** on the Settings page queues failed and given-up pictures
-again; **Read everything again** is for after changing `OCR_MODEL`. Text
+again; **Read everything again** is for after changing `OCR_MODEL`. To redo
+just a few, tick them on the Images page and use **Read text again**. Text
 corrected by hand on the Images page is never overwritten.
 
 **Why this model.** Measured on 44 memes from a real library (Traditional and
@@ -856,6 +877,20 @@ npm run dev   # http://localhost:5173 by default
 
 Sign in with the `ADMIN_API_KEY` you set in `.env`. The key is held only in
 the browser's `sessionStorage`.
+
+**Serving it over https.** Put both containers behind one reverse proxy so
+they share an origin: send `/v1/` and `/healthz` to the bot and everything
+else to the UI, then sign in with that same https address as the API base.
+Without that, an https dashboard talking to a plain-http API is blocked by the
+browser as mixed content, and the admin key would cross the network in clear
+text. nginx, with the ports `docker-compose.external-db.yml` publishes (bot on
+8090, UI on 8091; the default compose file uses 8080 and 8081):
+
+```nginx
+location /v1/      { proxy_pass http://127.0.0.1:8090; proxy_buffering off; proxy_read_timeout 600s; }
+location = /healthz { proxy_pass http://127.0.0.1:8090; }
+location /         { proxy_pass http://127.0.0.1:8091; }
+```
 
 ## Viewing site
 

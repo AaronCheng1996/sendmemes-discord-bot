@@ -151,7 +151,7 @@ func (uc *UseCase) normalizeAlbumSendMode(sendMode entity.AlbumSendMode) (entity
 func normalizeAlbumSendConfigJSON(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "{}", nil
+		return emptyConfigJSON, nil
 	}
 	var payload any
 	if err := json.Unmarshal([]byte(raw), &payload); err != nil {

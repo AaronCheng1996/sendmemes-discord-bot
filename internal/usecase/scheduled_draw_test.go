@@ -43,7 +43,7 @@ func TestGetScheduledAlbumSkipsTheHistoryWindow(t *testing.T) {
 	}, nil)
 	albums.EXPECT().GetByID(ctx, 2).Return(entity.Album{ID: 2, Name: "the only eligible one"}, nil)
 
-	got, err := uc.GetScheduledAlbum(ctx, 2, crawlerOnly(), entity.SelectionRating)
+	got, err := uc.GetScheduledAlbum(ctx, 2, crawlerOnly(), entity.SelectionRating, "")
 	require.NoError(t, err)
 	require.Equal(t, 2, got.ID)
 }
@@ -60,7 +60,7 @@ func TestGetScheduledAlbumFallsBackToTheWholeScope(t *testing.T) {
 	albums.EXPECT().ListRecentlySent(ctx, 10).Return([]entity.RecentSend{{AlbumID: 7}}, nil)
 	albums.EXPECT().GetByID(ctx, 7).Return(entity.Album{ID: 7}, nil)
 
-	got, err := uc.GetScheduledAlbum(ctx, 10, crawlerOnly(), entity.SelectionUniform)
+	got, err := uc.GetScheduledAlbum(ctx, 10, crawlerOnly(), entity.SelectionUniform, "")
 	require.NoError(t, err)
 	require.Equal(t, 7, got.ID)
 }
@@ -75,7 +75,7 @@ func TestGetScheduledAlbumEmptyScope(t *testing.T) {
 	albums.EXPECT().ListDrawCandidates(ctx, crawlerOnly()).Return([]entity.DrawCandidate{}, nil)
 	albums.EXPECT().ListRecentlySent(ctx, 10).Return([]entity.RecentSend{}, nil)
 
-	_, err := uc.GetScheduledAlbum(ctx, 10, crawlerOnly(), entity.SelectionUniform)
+	_, err := uc.GetScheduledAlbum(ctx, 10, crawlerOnly(), entity.SelectionUniform, "")
 	require.ErrorIs(t, err, entity.ErrNoAlbumsInScope)
 }
 
@@ -86,13 +86,13 @@ func TestGetScheduledAlbumRepoErrors(t *testing.T) {
 
 	uc, albums := drawUseCase(t)
 	albums.EXPECT().ListDrawCandidates(ctx, gomock.Any()).Return(nil, errBoom)
-	_, err := uc.GetScheduledAlbum(ctx, 10, entity.AlbumPathFilter{}, entity.SelectionUniform)
+	_, err := uc.GetScheduledAlbum(ctx, 10, entity.AlbumPathFilter{}, entity.SelectionUniform, "")
 	require.ErrorIs(t, err, errBoom)
 
 	uc, albums = drawUseCase(t)
 	albums.EXPECT().ListDrawCandidates(ctx, gomock.Any()).Return([]entity.DrawCandidate{{AlbumID: 1}}, nil)
 	albums.EXPECT().ListRecentlySent(ctx, 10).Return(nil, errBoom)
-	_, err = uc.GetScheduledAlbum(ctx, 10, entity.AlbumPathFilter{}, entity.SelectionUniform)
+	_, err = uc.GetScheduledAlbum(ctx, 10, entity.AlbumPathFilter{}, entity.SelectionUniform, "")
 	require.ErrorIs(t, err, errBoom)
 }
 
@@ -113,7 +113,7 @@ func TestPlanScheduledDraw(t *testing.T) {
 	}, nil)
 	albums.EXPECT().ListRecentlySent(ctx, 1).Return(recent, nil)
 
-	plan, err := uc.PlanScheduledDraw(ctx, 1, entity.AlbumPathFilter{}, entity.SelectionRating)
+	plan, err := uc.PlanScheduledDraw(ctx, 1, entity.AlbumPathFilter{}, entity.SelectionRating, "")
 	require.NoError(t, err)
 
 	require.Equal(t, 3, plan.InScope)
@@ -123,4 +123,45 @@ func TestPlanScheduledDraw(t *testing.T) {
 		{AlbumID: 2, AlbumName: "b", PositiveRating: 2, MediaCount: 40, Probability: 0.75},
 		{AlbumID: 3, AlbumName: "c", MediaCount: 5, Probability: 0.25},
 	}, plan.Pool)
+}
+
+// A rule set to Video draws only from albums that hold a video: anything else
+// would be picked and then post nothing. The scope it reports shrinks with it,
+// and the history window still applies inside it.
+func TestScheduledDrawInVideoModeSkipsAlbumsWithoutVideos(t *testing.T) {
+	t.Parallel()
+
+	uc, albums := drawUseCase(t)
+	ctx := context.Background()
+
+	albums.EXPECT().ListDrawCandidates(ctx, entity.AlbumPathFilter{}).Return([]entity.DrawCandidate{
+		{AlbumID: 1, MediaCount: 30},
+		{AlbumID: 2, MediaCount: 12, VideoCount: 3},
+		{AlbumID: 3, MediaCount: 4, VideoCount: 1},
+	}, nil).Times(2)
+	albums.EXPECT().ListRecentlySent(ctx, 1).Return([]entity.RecentSend{{AlbumID: 3}}, nil).Times(2)
+	albums.EXPECT().GetByID(ctx, 2).Return(entity.Album{ID: 2}, nil)
+
+	plan, err := uc.PlanScheduledDraw(ctx, 1, entity.AlbumPathFilter{}, entity.SelectionUniform, entity.AlbumSendModeVideo)
+	require.NoError(t, err)
+	require.Equal(t, 2, plan.InScope)
+	require.Equal(t, 1, plan.Eligible())
+
+	got, err := uc.GetScheduledAlbum(ctx, 1, entity.AlbumPathFilter{}, entity.SelectionUniform, entity.AlbumSendModeVideo)
+	require.NoError(t, err)
+	require.Equal(t, 2, got.ID)
+}
+
+// No album with a video in scope is the same error as an empty scope.
+func TestScheduledDrawInVideoModeWithNoVideos(t *testing.T) {
+	t.Parallel()
+
+	uc, albums := drawUseCase(t)
+	ctx := context.Background()
+
+	albums.EXPECT().ListDrawCandidates(ctx, gomock.Any()).Return([]entity.DrawCandidate{{AlbumID: 1, MediaCount: 9}}, nil)
+	albums.EXPECT().ListRecentlySent(ctx, 5).Return(nil, nil)
+
+	_, err := uc.GetScheduledAlbum(ctx, 5, entity.AlbumPathFilter{}, entity.SelectionUniform, entity.AlbumSendModeVideo)
+	require.ErrorIs(t, err, entity.ErrNoAlbumsInScope)
 }

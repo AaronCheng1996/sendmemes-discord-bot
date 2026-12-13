@@ -61,6 +61,10 @@ type sendContext struct {
 	// overview tells the two apart by this id in the run detail.
 	RuleID    int64
 	ChannelID string
+	// SendMode is the rule's override of the album's own send mode. Empty
+	// lets the album post in its own mode. An album test send leaves it
+	// empty on purpose: that preview is of the album, not of a rule.
+	SendMode entity.AlbumSendMode
 }
 
 // timeTokens are available in every context.

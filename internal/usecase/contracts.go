@@ -32,11 +32,13 @@ type (
 		// GetScheduledAlbum draws an album in filter's scope, avoiding the
 		// excludeN most recently sent albums and weighing the rest by selection.
 		// When all albums fall within the history window it resets and draws
-		// from the whole scope. Call MarkAlbumSent after a successful send.
-		GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.Album, error)
+		// from the whole scope. mode is the rule's send-mode override: Video
+		// narrows the scope to albums that hold a video, and "" or any other
+		// mode leaves it alone. Call MarkAlbumSent after a successful send.
+		GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection, mode entity.AlbumSendMode) (entity.Album, error)
 		// PlanScheduledDraw is GetScheduledAlbum without the dice: the albums in
 		// scope, the history window, and every album's chance of being picked.
-		PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.DrawPlan, error)
+		PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection, mode entity.AlbumSendMode) (entity.DrawPlan, error)
 		// GetAlbumByID returns the album with the given id.
 		GetAlbumByID(ctx context.Context, id int) (entity.Album, error)
 		// GetAlbumBatch returns up to limit images for album using cover-first rules:
@@ -215,6 +217,9 @@ type (
 		// Reset has the reader go over the failed pictures again, or every
 		// picture nobody corrected.
 		Reset(ctx context.Context, actor string, failedOnly bool) (int64, error)
+		// ResetImages has the reader go over the given pictures again. Text a
+		// person corrected is kept.
+		ResetImages(ctx context.Context, actor string, imageIDs []int) (int64, error)
 		// Get returns one picture's text.
 		Get(ctx context.Context, imageID int) (entity.ImageText, error)
 		// Correct replaces a picture's text with what a person typed.
@@ -279,6 +284,9 @@ type (
 		GetAlbum(ctx context.Context, id int) (entity.Album, error)
 		CreateAlbum(ctx context.Context, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error)
 		UpdateAlbum(ctx context.Context, id int, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error)
+		// UpdateAlbums lays one change over every album in ids and returns them
+		// as saved. Every album is checked before any is written.
+		UpdateAlbums(ctx context.Context, ids []int, change entity.AlbumBatchChange) ([]entity.Album, error)
 		DeleteAlbum(ctx context.Context, id int) error
 		// ListImages returns paginated images with embedded preview_url already resolved.
 		ListImages(ctx context.Context, q repo.ImageAdminListQuery, offset, limit int) ([]entity.Image, int, error)

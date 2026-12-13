@@ -58,8 +58,11 @@ type imageTextPatch struct {
 }
 
 type imageTextReset struct {
-	// Scope is "failed" (the default) or "all".
+	// Scope is "failed" (the default) or "all". It is ignored when ImageIDs
+	// names the pictures.
 	Scope string `json:"scope"`
+	// ImageIDs, when set, has just these pictures read again.
+	ImageIDs []int `json:"image_ids"`
 }
 
 func (h *ImageText) fail(ctx *fiber.Ctx, err error, op string) error {
@@ -144,6 +147,15 @@ func (h *ImageText) reset(ctx *fiber.Ctx) error {
 		if err := ctx.BodyParser(&body); err != nil {
 			return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
 		}
+	}
+
+	if len(body.ImageIDs) > 0 {
+		n, err := h.t.ResetImages(ctx.UserContext(), actorFromCtx(ctx), body.ImageIDs)
+		if err != nil {
+			return h.fail(ctx, err, "reset")
+		}
+
+		return ctx.JSON(fiber.Map{"reset": n})
 	}
 
 	var failedOnly bool

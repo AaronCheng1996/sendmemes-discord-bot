@@ -250,6 +250,9 @@ type (
 		// Reset deletes rows so their pictures are read again: the failed ones
 		// only, or every row but the edited ones.
 		Reset(ctx context.Context, failedOnly bool) (int64, error)
+		// ResetImages deletes the rows of the given pictures so they are read
+		// again. Edited rows are kept.
+		ResetImages(ctx context.Context, imageIDs []int) (int64, error)
 		// Search returns pictures whose search_text contains the normalised
 		// query, newest first, and the total number of matches.
 		Search(ctx context.Context, normalizedQuery string, offset, limit int) ([]entity.ImageTextHit, int, error)

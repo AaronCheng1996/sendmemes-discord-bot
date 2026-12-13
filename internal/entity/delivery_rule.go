@@ -43,8 +43,12 @@ type DeliveryRule struct {
 	// Selection is how a scheduled draw weighs the albums it may pick. Event
 	// rules store it but never draw, so it has no effect on them.
 	Selection AlbumSelection `json:"selection"`
-	CreatedAt time.Time      `json:"created_at,omitempty"`
-	UpdatedAt time.Time      `json:"updated_at,omitempty"`
+	// SendMode overrides the drawn album's own send mode for a scheduled
+	// rule's posts. Empty lets every album post in its own mode. Only a
+	// scheduled rule carries one: nothing else posts through an album's mode.
+	SendMode  AlbumSendMode `json:"send_mode"`
+	CreatedAt time.Time     `json:"created_at,omitempty"`
+	UpdatedAt time.Time     `json:"updated_at,omitempty"`
 
 	// NextRunAt and ScheduleDescription are computed on read for the rules that
 	// fire on a schedule (never persisted) so the UI can show when a rule will

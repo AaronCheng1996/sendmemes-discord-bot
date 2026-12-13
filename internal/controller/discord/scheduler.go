@@ -294,7 +294,7 @@ func (b *Bot) fireScheduledRule(rule *entity.DeliveryRule, firedAt time.Time) {
 	// doScheduledSend logs and records its own failure; a timer has nobody
 	// else to hand it to.
 	if _, err := b.doScheduledSend(
-		sendContext{RuleName: rule.Name, RuleID: rule.ID, ChannelID: rule.ChannelID},
+		sendContext{RuleName: rule.Name, RuleID: rule.ID, ChannelID: rule.ChannelID, SendMode: rule.SendMode},
 		rule.HistorySize, &style, rule.AlbumFilter, rule.Selection); err != nil {
 		b.vlog("schedule rule %d: send failed: %v", rule.ID, err)
 	}
@@ -368,16 +368,24 @@ func (b *Bot) scheduledSend(ctx context.Context, sc sendContext, historySize int
 
 	b.vlog("scheduled send: selecting album (history=%d albums=%s selection=%s)", historySize, filter.Describe(), selection)
 
-	album, err := b.imagesUC.GetScheduledAlbum(ctx, historySize, filter, selection)
+	album, err := b.imagesUC.GetScheduledAlbum(ctx, historySize, filter, selection, sc.SendMode)
 	if err != nil {
 		b.l.Error(fmt.Errorf("doScheduledSend GetScheduledAlbum: %w", err))
 		return entity.ManualScheduleTriggerResult{}, detail, err
 	}
+
+	mode := effectiveSendMode(album.SendMode, sc)
 	detail["album_id"] = album.ID
 	detail["album_name"] = album.Name
-	detail["send_mode"] = string(album.SendMode)
+	detail["send_mode"] = string(mode)
 
-	b.vlog("scheduled send: album=%q id=%d mode=%s sending to channel %s", album.Name, album.ID, album.SendMode, channelID)
+	if sc.SendMode != "" {
+		// The run log should say the rule chose the format, or a Single post
+		// from an album set to Order reads as a bug.
+		detail["send_mode_from"] = "rule"
+	}
+
+	b.vlog("scheduled send: album=%q id=%d mode=%s sending to channel %s", album.Name, album.ID, mode, channelID)
 	msg := b.deliverAlbum(ctx, channelID, album, sc, *style)
 	result := entity.ManualScheduleTriggerResult{
 		Triggered: msg != nil,

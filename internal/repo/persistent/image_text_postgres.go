@@ -200,6 +200,22 @@ func (r *ImageTextsRepo) Reset(ctx context.Context, failedOnly bool) (int64, err
 	return tag.RowsAffected(), nil
 }
 
+// ResetImages deletes the rows of the given pictures so the reader reads them
+// again, whatever their status. Corrected rows survive here too: a person's
+// fix is only replaced by another person's.
+func (r *ImageTextsRepo) ResetImages(ctx context.Context, imageIDs []int) (int64, error) {
+	if len(imageIDs) == 0 {
+		return 0, nil
+	}
+
+	tag, err := r.Pool.Exec(ctx, `DELETE FROM image_texts WHERE NOT edited AND image_id = ANY($1)`, imageIDs)
+	if err != nil {
+		return 0, fmt.Errorf("ImageTextsRepo - ResetImages - Exec: %w", err)
+	}
+
+	return tag.RowsAffected(), nil
+}
+
 // Search returns the pictures in albums whose text contains the query, which
 // the caller has already normalised, newest first.
 func (r *ImageTextsRepo) Search(ctx context.Context, normalizedQuery string, offset, limit int) ([]entity.ImageTextHit, int, error) {

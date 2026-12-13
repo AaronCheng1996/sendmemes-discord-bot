@@ -81,6 +81,9 @@ func albumSelectBuilder(r *AlbumsRepo) sq.SelectBuilder {
 // sync retired a file. Only the admin list pays for them.
 const (
 	albumMediaCountExpr = "(SELECT COUNT(*) FROM images i WHERE i.album_id = albums.id AND i.deleted_at IS NULL)"
+	// albumVideoCountExpr counts the live videos among them: what a rule set
+	// to Video mode needs an album to have.
+	albumVideoCountExpr = "(SELECT COUNT(*) FROM images i WHERE i.album_id = albums.id AND i.deleted_at IS NULL AND i.kind = 'video')"
 	albumUpdatedAtExpr  = "GREATEST(albums.created_at, COALESCE(" +
 		"(SELECT MAX(i.created_at) FROM images i WHERE i.album_id = albums.id AND i.deleted_at IS NULL), albums.created_at))"
 )
@@ -548,13 +551,13 @@ func (r *AlbumsRepo) GetRandom(ctx context.Context, filter entity.AlbumPathFilte
 }
 
 // ListDrawCandidates returns the albums a scheduled draw inside filter could
-// consider: not missing, in scope, each with its rating and live media count.
-// The draw itself — history exclusion, weighting, the dice — happens in
+// consider: not missing, in scope, each with its rating, its live media count
+// and how many of those are videos. The draw itself — history exclusion, weighting, the dice — happens in
 // entity.DrawPlan, so the rule preview can show the same odds the scheduler
 // uses instead of a second copy of them written in SQL.
 func (r *AlbumsRepo) ListDrawCandidates(ctx context.Context, filter entity.AlbumPathFilter) ([]entity.DrawCandidate, error) {
 	sql, args, err := applyAlbumPathFilter(
-		r.Builder.Select("id", "name", "COALESCE(positive_rating, 0)", albumMediaCountExpr).From("albums"),
+		r.Builder.Select("id", "name", "COALESCE(positive_rating, 0)", albumMediaCountExpr, albumVideoCountExpr).From("albums"),
 		filter).
 		Where("missing_since IS NULL").
 		OrderBy("id ASC").
@@ -573,7 +576,7 @@ func (r *AlbumsRepo) ListDrawCandidates(ctx context.Context, filter entity.Album
 
 	for rows.Next() {
 		var c entity.DrawCandidate
-		if err = rows.Scan(&c.AlbumID, &c.AlbumName, &c.PositiveRating, &c.MediaCount); err != nil {
+		if err = rows.Scan(&c.AlbumID, &c.AlbumName, &c.PositiveRating, &c.MediaCount, &c.VideoCount); err != nil {
 			return nil, fmt.Errorf("AlbumsRepo - ListDrawCandidates - Scan: %w", err)
 		}
 

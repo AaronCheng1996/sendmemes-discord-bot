@@ -227,18 +227,18 @@ func (mr *MockImagesMockRecorder) GetRandomVideo(ctx, albumID any) *gomock.Call 
 }
 
 // GetScheduledAlbum mocks base method.
-func (m *MockImages) GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.Album, error) {
+func (m *MockImages) GetScheduledAlbum(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection, mode entity.AlbumSendMode) (entity.Album, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetScheduledAlbum", ctx, excludeN, filter, selection)
+	ret := m.ctrl.Call(m, "GetScheduledAlbum", ctx, excludeN, filter, selection, mode)
 	ret0, _ := ret[0].(entity.Album)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetScheduledAlbum indicates an expected call of GetScheduledAlbum.
-func (mr *MockImagesMockRecorder) GetScheduledAlbum(ctx, excludeN, filter, selection any) *gomock.Call {
+func (mr *MockImagesMockRecorder) GetScheduledAlbum(ctx, excludeN, filter, selection, mode any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetScheduledAlbum", reflect.TypeOf((*MockImages)(nil).GetScheduledAlbum), ctx, excludeN, filter, selection)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetScheduledAlbum", reflect.TypeOf((*MockImages)(nil).GetScheduledAlbum), ctx, excludeN, filter, selection, mode)
 }
 
 // IncrAlbumRating mocks base method.
@@ -270,18 +270,18 @@ func (mr *MockImagesMockRecorder) MarkAlbumSent(ctx, albumID any) *gomock.Call {
 }
 
 // PlanScheduledDraw mocks base method.
-func (m *MockImages) PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection) (entity.DrawPlan, error) {
+func (m *MockImages) PlanScheduledDraw(ctx context.Context, excludeN int, filter entity.AlbumPathFilter, selection entity.AlbumSelection, mode entity.AlbumSendMode) (entity.DrawPlan, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PlanScheduledDraw", ctx, excludeN, filter, selection)
+	ret := m.ctrl.Call(m, "PlanScheduledDraw", ctx, excludeN, filter, selection, mode)
 	ret0, _ := ret[0].(entity.DrawPlan)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // PlanScheduledDraw indicates an expected call of PlanScheduledDraw.
-func (mr *MockImagesMockRecorder) PlanScheduledDraw(ctx, excludeN, filter, selection any) *gomock.Call {
+func (mr *MockImagesMockRecorder) PlanScheduledDraw(ctx, excludeN, filter, selection, mode any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PlanScheduledDraw", reflect.TypeOf((*MockImages)(nil).PlanScheduledDraw), ctx, excludeN, filter, selection)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PlanScheduledDraw", reflect.TypeOf((*MockImages)(nil).PlanScheduledDraw), ctx, excludeN, filter, selection, mode)
 }
 
 // ResolvePreviewURL mocks base method.
@@ -1129,6 +1129,21 @@ func (m *MockImageText) Reset(ctx context.Context, actor string, failedOnly bool
 func (mr *MockImageTextMockRecorder) Reset(ctx, actor, failedOnly any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reset", reflect.TypeOf((*MockImageText)(nil).Reset), ctx, actor, failedOnly)
+}
+
+// ResetImages mocks base method.
+func (m *MockImageText) ResetImages(ctx context.Context, actor string, imageIDs []int) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResetImages", ctx, actor, imageIDs)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ResetImages indicates an expected call of ResetImages.
+func (mr *MockImageTextMockRecorder) ResetImages(ctx, actor, imageIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetImages", reflect.TypeOf((*MockImageText)(nil).ResetImages), ctx, actor, imageIDs)
 }
 
 // Save mocks base method.
@@ -1981,6 +1996,21 @@ func (m *MockAdmin) UpdateAlbum(ctx context.Context, id int, name string, sendMo
 func (mr *MockAdminMockRecorder) UpdateAlbum(ctx, id, name, sendMode, sendConfigJSON any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateAlbum", reflect.TypeOf((*MockAdmin)(nil).UpdateAlbum), ctx, id, name, sendMode, sendConfigJSON)
+}
+
+// UpdateAlbums mocks base method.
+func (m *MockAdmin) UpdateAlbums(ctx context.Context, ids []int, change entity.AlbumBatchChange) ([]entity.Album, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateAlbums", ctx, ids, change)
+	ret0, _ := ret[0].([]entity.Album)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateAlbums indicates an expected call of UpdateAlbums.
+func (mr *MockAdminMockRecorder) UpdateAlbums(ctx, ids, change any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateAlbums", reflect.TypeOf((*MockAdmin)(nil).UpdateAlbums), ctx, ids, change)
 }
 
 // UpdateImage mocks base method.

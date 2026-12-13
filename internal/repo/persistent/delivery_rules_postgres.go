@@ -27,7 +27,7 @@ func deliveryRuleSelect(r *DeliveryRulesRepo) sq.SelectBuilder {
 		Select("id", "name", "guild_id", "trigger_type", "channel_id",
 			"COALESCE(send_interval, '')", "history_size", "enabled",
 			"COALESCE(message_style::text, '{}')", "COALESCE(album_filter::text, '{}')",
-			"selection", "created_at", "updated_at").
+			"selection", "send_mode", "created_at", "updated_at").
 		From("delivery_rules")
 }
 
@@ -37,7 +37,7 @@ func scanDeliveryRule(row pgx.Row) (entity.DeliveryRule, error) {
 	if err := row.Scan(
 		&rule.ID, &rule.Name, &rule.GuildID, &rule.TriggerType, &rule.ChannelID,
 		&rule.SendInterval, &rule.HistorySize, &rule.Enabled,
-		&styleJSON, &filterJSON, &rule.Selection, &rule.CreatedAt, &rule.UpdatedAt,
+		&styleJSON, &filterJSON, &rule.Selection, &rule.SendMode, &rule.CreatedAt, &rule.UpdatedAt,
 	); err != nil {
 		return entity.DeliveryRule{}, err
 	}
@@ -112,18 +112,18 @@ func (r *DeliveryRulesRepo) GetByID(ctx context.Context, id int64) (entity.Deliv
 	return rule, nil
 }
 
-const deliveryRuleReturning = "RETURNING id, name, guild_id, trigger_type, channel_id, COALESCE(send_interval, ''), history_size, enabled, COALESCE(message_style::text, '{}'), COALESCE(album_filter::text, '{}'), selection, created_at, updated_at"
+const deliveryRuleReturning = "RETURNING id, name, guild_id, trigger_type, channel_id, COALESCE(send_interval, ''), history_size, enabled, COALESCE(message_style::text, '{}'), COALESCE(album_filter::text, '{}'), selection, send_mode, created_at, updated_at"
 
 // Create inserts a new rule.
 func (r *DeliveryRulesRepo) Create(ctx context.Context, rule entity.DeliveryRule) (entity.DeliveryRule, error) {
 	sql, args, err := r.Builder.
 		Insert("delivery_rules").
-		Columns("name", "guild_id", "trigger_type", "channel_id", "send_interval", "history_size", "enabled", "message_style", "album_filter", "selection").
+		Columns("name", "guild_id", "trigger_type", "channel_id", "send_interval", "history_size", "enabled", "message_style", "album_filter", "selection", "send_mode").
 		Values(rule.Name, rule.GuildID, rule.TriggerType, rule.ChannelID,
 			nullableString(rule.SendInterval), rule.HistorySize, rule.Enabled,
 			sq.Expr("?::jsonb", rule.MessageStyle.JSON()),
 			sq.Expr("?::jsonb", rule.AlbumFilter.JSON()),
-			string(rule.Selection)).
+			string(rule.Selection), string(rule.SendMode)).
 		Suffix(deliveryRuleReturning).
 		ToSql()
 	if err != nil {
@@ -150,6 +150,7 @@ func (r *DeliveryRulesRepo) Update(ctx context.Context, rule entity.DeliveryRule
 		Set("message_style", sq.Expr("?::jsonb", rule.MessageStyle.JSON())).
 		Set("album_filter", sq.Expr("?::jsonb", rule.AlbumFilter.JSON())).
 		Set("selection", string(rule.Selection)).
+		Set("send_mode", string(rule.SendMode)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where("id = ?", rule.ID).
 		Suffix(deliveryRuleReturning).

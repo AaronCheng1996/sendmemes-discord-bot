@@ -23,7 +23,7 @@ func (b *Bot) TriggerScheduleNow(ctx context.Context, channelID string, historyS
 	// album scope, so "send now" cannot reach albums the rule itself excludes.
 	style, rule := b.baseStyleForChannel(ctx, ch)
 
-	return b.doScheduledSend(sendContext{RuleName: rule.Name, ChannelID: ch}, historySize, &style, rule.AlbumFilter, rule.Selection)
+	return b.doScheduledSend(sendContext{RuleName: rule.Name, ChannelID: ch, SendMode: rule.SendMode}, historySize, &style, rule.AlbumFilter, rule.Selection)
 }
 
 // SendAlbumTest posts a one-off preview of albumID to channelID.
@@ -84,7 +84,9 @@ func (b *Bot) SendRuleTest(ctx context.Context, ruleID int64, albumID int) (enti
 	}
 
 	style := entity.MergeMessageStyle(b.appStyle(ctx), rule.Style())
-	msg := b.deliverAlbum(ctx, ch, album, sendContext{Test: true, RuleName: rule.Name, ChannelID: ch}, style)
+	sc := sendContext{Test: true, RuleName: rule.Name, ChannelID: ch, SendMode: rule.SendMode}
+
+	msg := b.deliverAlbum(ctx, ch, album, sc, style)
 	if msg == nil {
 		return entity.ManualScheduleTriggerResult{}, fmt.Errorf("failed to send rule preview (see server logs)")
 	}
@@ -106,7 +108,7 @@ func (b *Bot) pickTestAlbum(ctx context.Context, albumID int, rule *entity.Deliv
 		return b.imagesUC.GetAlbumByID(ctx, albumID)
 	}
 
-	return b.imagesUC.GetScheduledAlbum(ctx, rule.HistorySize, rule.AlbumFilter, rule.Selection)
+	return b.imagesUC.GetScheduledAlbum(ctx, rule.HistorySize, rule.AlbumFilter, rule.Selection, rule.SendMode)
 }
 
 // TriggerSyncNow runs a media sync immediately and posts notifications.

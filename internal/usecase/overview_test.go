@@ -156,7 +156,7 @@ func TestGetOverviewBuildsThePage(t *testing.T) {
 	finished := time.Now().Add(-time.Hour)
 	expectPageRuns(t, m, recent, finished)
 
-	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 3, filter, entity.SelectionRating).Return(entity.DrawPlan{InScope: 5, Pool: pool(5)}, nil)
+	m.imagesUC.EXPECT().PlanScheduledDraw(ctx, 3, filter, entity.SelectionRating, entity.AlbumSendMode("")).Return(entity.DrawPlan{InScope: 5, Pool: pool(5)}, nil)
 
 	expectHealth(m, entity.AlertSettings{Enabled: true})
 

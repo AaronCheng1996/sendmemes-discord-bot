@@ -30,6 +30,10 @@ import (
 //   - Order: an ordered comic; first batch only, /full_album for the rest.
 //   - Video: one random video as an attachment (small) or public link (large).
 func (b *Bot) deliverAlbum(ctx context.Context, channelID string, album entity.Album, sc sendContext, base entity.MessageStyle) *discordgo.Message {
+	// A scheduled rule may fix the format of everything it posts. The album's
+	// send config (batch size, caption, NSFW) still applies on top of it.
+	album.SendMode = effectiveSendMode(album.SendMode, sc)
+
 	cfg, err := entity.ParseAlbumSendConfig(album.SendConfigJSON)
 	if err != nil {
 		b.l.Error(fmt.Errorf("deliverAlbum %q: invalid send_config_json, using defaults: %w", album.Name, err))
@@ -50,6 +54,16 @@ func (b *Bot) deliverAlbum(ctx context.Context, channelID string, album entity.A
 	default:
 		return b.deliverRandom(ctx, channelID, album, sc, style, cfg)
 	}
+}
+
+// effectiveSendMode is the mode a delivery posts an album in: the rule's
+// override when it has one, the album's own mode otherwise.
+func effectiveSendMode(own entity.AlbumSendMode, sc sendContext) entity.AlbumSendMode {
+	if sc.SendMode != "" {
+		return sc.SendMode
+	}
+
+	return own
 }
 
 // firstEmbeddableName names the attachment an embed should render large.

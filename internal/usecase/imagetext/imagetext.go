@@ -148,6 +148,26 @@ func (uc *UseCase) Reset(ctx context.Context, actor string, failedOnly bool) (in
 	return n, nil
 }
 
+// maxResetImages bounds one "read these again" request from the dashboard.
+const maxResetImages = 500
+
+// ResetImages has the reader go over the given pictures again: the Images
+// page's batch action. Text a person corrected is kept.
+func (uc *UseCase) ResetImages(ctx context.Context, actor string, imageIDs []int) (int64, error) {
+	if len(imageIDs) == 0 || len(imageIDs) > maxResetImages {
+		return 0, fmt.Errorf("%w: select 1 to %d pictures", entity.ErrInvalidImageText, maxResetImages)
+	}
+
+	n, err := uc.texts.ResetImages(ctx, imageIDs)
+	if err != nil {
+		return 0, fmt.Errorf("ImageTextUseCase - ResetImages: %w", err)
+	}
+
+	uc.record(ctx, actor, "image_text.reset", "", map[string]any{"scope": "selected", "image_ids": imageIDs, "rows": n})
+
+	return n, nil
+}
+
 // Get returns one picture's text.
 func (uc *UseCase) Get(ctx context.Context, imageID int) (entity.ImageText, error) {
 	t, err := uc.texts.Get(ctx, imageID)

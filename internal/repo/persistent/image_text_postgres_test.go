@@ -181,3 +181,42 @@ func TestImageTextsSearch(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, hits[0].AlbumID)
 }
+
+// Reading chosen pictures again clears just those rows, failed or done, and
+// leaves a person's correction alone.
+func TestImageTextsResetImages(t *testing.T) {
+	t.Parallel()
+
+	pg, conn := newTestDB(t)
+	seedReadableLibrary(t, conn)
+
+	r := persistent.NewImageTextsRepo(pg)
+	ctx := context.Background()
+
+	for _, id := range []int{1, 2, 3} {
+		_, err := r.Save(ctx, done(id, "text", ""))
+		require.NoError(t, err)
+	}
+
+	_, err := r.Save(ctx, &entity.ImageText{ImageID: 8, Status: entity.ImageTextFailed, Error: "boom", Engine: "test"})
+	require.NoError(t, err)
+	_, err = r.SaveEdited(ctx, 3, "fixed by hand")
+	require.NoError(t, err)
+
+	n, err := r.ResetImages(ctx, []int{2, 3, 8, 404})
+	require.NoError(t, err)
+	require.Equal(t, int64(2), n, "2 and 8 go; 3 was corrected; 404 has no row")
+
+	for id, kept := range map[int]bool{1: true, 2: false, 3: true, 8: false} {
+		_, gerr := r.Get(ctx, id)
+		if kept {
+			require.NoError(t, gerr, id)
+		} else {
+			require.ErrorIs(t, gerr, entity.ErrImageTextNotFound, id)
+		}
+	}
+
+	n, err = r.ResetImages(ctx, nil)
+	require.NoError(t, err)
+	require.Zero(t, n)
+}

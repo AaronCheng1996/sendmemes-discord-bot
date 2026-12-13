@@ -100,3 +100,64 @@ func TestParseAlbumSendConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestParseRuleSendMode(t *testing.T) {
+	t.Parallel()
+
+	got, err := entity.ParseRuleSendMode("  ")
+	require.NoError(t, err)
+	require.Empty(t, string(got), "empty means each album's own mode, not Random")
+
+	got, err = entity.ParseRuleSendMode("Single")
+	require.NoError(t, err)
+	require.Equal(t, entity.AlbumSendModeSingle, got)
+
+	_, err = entity.ParseRuleSendMode("single")
+	require.Error(t, err)
+}
+
+// A batch change touches only the fields it names; null resets an
+// inherit-able field, a zero value clears the rest, and an unknown field or a
+// wrong type is an error instead of a silent no-op.
+func TestAlbumSendConfigApplyPatch(t *testing.T) {
+	t.Parallel()
+
+	yes := true
+	base := entity.AlbumSendConfig{BatchSize: 5, Caption: "hi", NSFW: true, UseEmbed: &yes, Ordered: true}
+
+	got, err := base.ApplyPatch([]byte(`{"nsfw": false, "use_embed": null, "batch_size": 8}`))
+	require.NoError(t, err)
+	require.Equal(t, entity.AlbumSendConfig{BatchSize: 8, Caption: "hi", Ordered: true}, got)
+	require.True(t, base.NSFW, "the receiver is not changed")
+
+	got, err = base.ApplyPatch(nil)
+	require.NoError(t, err)
+	require.Equal(t, base, got)
+
+	for _, bad := range []string{`{"nsfww": true}`, `{"batch_size": "8"}`, `[1]`} {
+		_, err = base.ApplyPatch([]byte(bad))
+		require.ErrorIs(t, err, entity.ErrInvalidSendConfigPatch, bad)
+	}
+
+	// Setting an inherit-able field the receiver already has must not write
+	// through the pointer the two share.
+	got, err = base.ApplyPatch([]byte(`{"use_embed": false}`))
+	require.NoError(t, err)
+	require.False(t, *got.UseEmbed)
+	require.True(t, yes, "the receiver's boolean is not changed")
+}
+
+func TestAlbumSendConfigJSON(t *testing.T) {
+	t.Parallel()
+
+	var empty entity.AlbumSendConfig
+	require.JSONEq(t, `{}`, empty.JSON())
+
+	no := false
+	cfg := entity.AlbumSendConfig{BatchSize: 3, IncludeCover: &no, NSFW: true}
+	require.JSONEq(t, `{"batch_size":3,"include_cover":false,"nsfw":true}`, cfg.JSON())
+
+	back, err := entity.ParseAlbumSendConfig(cfg.JSON())
+	require.NoError(t, err)
+	require.Equal(t, cfg, back)
+}

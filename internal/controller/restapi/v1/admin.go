@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -190,6 +191,70 @@ func (r *V1) updateAlbum(ctx *fiber.Ctx) error {
 	return ctx.Status(http.StatusOK).JSON(album)
 }
 
+// updateAlbums applies one change to many albums: the Albums page's batch edit.
+// It is a single audit entry, not one per album, so a batch reads as the one
+// action it was.
+func (r *V1) updateAlbums(ctx *fiber.Ctx) error {
+	var body request.AlbumBatchUpdate
+	if err := ctx.BodyParser(&body); err != nil {
+		return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
+	}
+
+	if err := r.v.Struct(body); err != nil {
+		return errorResponse(ctx, http.StatusBadRequest, "ids must list 1 to 500 albums")
+	}
+
+	albums, err := r.a.UpdateAlbums(ctx.UserContext(), body.IDs, entity.AlbumBatchChange{
+		SendMode: entity.AlbumSendMode(strings.TrimSpace(body.SendMode)),
+		Config:   body.Config,
+	})
+
+	// A write that fails part way has still changed the albums before it, so
+	// those are audited either way.
+	if len(albums) > 0 {
+		r.auditAlbumBatch(ctx, albums, body)
+	}
+
+	if err != nil {
+		r.l.Error(err, "restapi - v1 - updateAlbums")
+
+		status := http.StatusInternalServerError
+		if errors.Is(err, entity.ErrInvalidAlbumBatch) || errors.Is(err, entity.ErrInvalidSendConfigPatch) {
+			status = http.StatusBadRequest
+		}
+
+		return errorResponse(ctx, status, err.Error())
+	}
+
+	return ctx.Status(http.StatusOK).JSON(fiber.Map{"updated": len(albums), "albums": albums})
+}
+
+// auditAlbumBatch records a batch edit as one entry naming every album it
+// saved.
+func (r *V1) auditAlbumBatch(ctx *fiber.Ctx, albums []entity.Album, body request.AlbumBatchUpdate) {
+	ids := make([]string, 0, len(albums))
+	savedIDs := make([]int, 0, len(albums))
+
+	for i := range albums {
+		ids = append(ids, strconv.Itoa(albums[i].ID))
+		savedIDs = append(savedIDs, albums[i].ID)
+	}
+
+	meta := map[string]any{"ids": savedIDs, "count": len(albums)}
+	if body.SendMode != "" {
+		meta["send_mode"] = body.SendMode
+	}
+
+	if len(body.Config) > 0 {
+		meta["config"] = body.Config
+	}
+
+	err := r.a.RecordAudit(ctx.UserContext(), actorFromCtx(ctx), "album.batch_update", "album", strings.Join(ids, ","), meta)
+	if err != nil {
+		r.l.Error(err, "restapi - v1 - updateAlbums - audit")
+	}
+}
+
 func (r *V1) deleteAlbum(ctx *fiber.Ctx) error {
 	id, err := parseIDParam(ctx)
 	if err != nil {
@@ -315,6 +380,7 @@ func ruleFromBody(body request.DeliveryRuleWrite) entity.DeliveryRule {
 		MessageStyle: body.MessageStyle,
 		AlbumFilter:  body.AlbumFilter.Normalized(),
 		Selection:    entity.AlbumSelection(strings.TrimSpace(body.Selection)),
+		SendMode:     entity.AlbumSendMode(strings.TrimSpace(body.SendMode)),
 	}
 }
 

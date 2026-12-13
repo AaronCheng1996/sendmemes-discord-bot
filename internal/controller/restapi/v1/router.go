@@ -24,6 +24,8 @@ func NewAdminRoutes(adminGroup fiber.Router, a usecase.Admin, l logger.Interface
 	adminGroup.Post("/albums", r.createAlbum)
 	adminGroup.Post("/albums/:id/send-test", r.sendAlbumTest)
 	adminGroup.Get("/albums/:id", r.getAlbum)
+	// Before /albums/:id, which would otherwise take "batch" for an id.
+	adminGroup.Patch("/albums/batch", r.updateAlbums)
 	adminGroup.Patch("/albums/:id", r.updateAlbum)
 	adminGroup.Delete("/albums/:id", r.deleteAlbum)
 	adminGroup.Get("/albums/:id/media", r.listAlbumMedia)

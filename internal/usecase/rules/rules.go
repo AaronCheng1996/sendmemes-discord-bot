@@ -116,6 +116,21 @@ func normalize(rule *entity.DeliveryRule) error {
 
 	rule.Selection = selection
 
+	// And again: a mode nobody can post in is a typo, not "the album's own".
+	mode, err := entity.ParseRuleSendMode(string(rule.SendMode))
+	if err != nil {
+		return err
+	}
+
+	// Only a scheduled post goes out in an album's send mode. A digest posts a
+	// recap and the event rules post the files a sync found, so a mode kept on
+	// them would read as if it did something.
+	if trigger != entity.TriggerScheduled {
+		mode = ""
+	}
+
+	rule.SendMode = mode
+
 	if entity.TriggerFiresOnSchedule(trigger) {
 		if _, derr := schedulespec.Parse(rule.SendInterval); derr != nil {
 			return fmt.Errorf("%s rule needs a valid send_interval (e.g. 6h or 0 9 * * *): %w", trigger, derr)

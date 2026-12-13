@@ -87,7 +87,7 @@ func (uc *UseCase) PreviewRule(ctx context.Context, id int64, count int) (entity
 	if rule.TriggerType != entity.TriggerScheduled {
 		// Nothing is drawn, so there is no window or pool to show — only the
 		// scope the rule watches.
-		plan, perr := uc.imagesUC.PlanScheduledDraw(ctx, 0, rule.AlbumFilter, selection)
+		plan, perr := uc.imagesUC.PlanScheduledDraw(ctx, 0, rule.AlbumFilter, selection, "")
 		if perr != nil {
 			return entity.RulePreview{}, perr
 		}
@@ -124,7 +124,7 @@ func ruleSelection(rule *entity.DeliveryRule) entity.AlbumSelection {
 // the dice: the history window it skips and each album's chance. The rule
 // preview and the overview's "likely next" both show it.
 func (uc *UseCase) planRuleDraw(ctx context.Context, rule *entity.DeliveryRule) (entity.DrawPlan, error) {
-	return uc.imagesUC.PlanScheduledDraw(ctx, rule.HistorySize, rule.AlbumFilter, ruleSelection(rule))
+	return uc.imagesUC.PlanScheduledDraw(ctx, rule.HistorySize, rule.AlbumFilter, ruleSelection(rule), rule.SendMode)
 }
 
 // topCandidates returns the n albums a plan most likely picks, most likely

@@ -2,7 +2,9 @@
 package entity
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -31,6 +33,17 @@ func ParseAlbumSendMode(s string) (AlbumSendMode, error) {
 	default:
 		return "", fmt.Errorf("invalid album send mode: %s", mode)
 	}
+}
+
+// ParseRuleSendMode validates a delivery rule's send-mode override. Unlike an
+// album's own mode, empty is a value of its own here: it means "each album posts
+// in its own mode", so it is kept rather than turned into Random.
+func ParseRuleSendMode(s string) (AlbumSendMode, error) {
+	if strings.TrimSpace(s) == "" {
+		return "", nil
+	}
+
+	return ParseAlbumSendMode(s)
 }
 
 // AlbumSendConfig holds per-album delivery overrides parsed from
@@ -78,6 +91,68 @@ func ParseAlbumSendConfig(raw string) (AlbumSendConfig, error) {
 		return AlbumSendConfig{}, fmt.Errorf("invalid album send config: %w", err)
 	}
 	return cfg, nil
+}
+
+var (
+	// ErrInvalidSendConfigPatch is returned when a batch change to album send
+	// configs names a field that does not exist or gives one the wrong type.
+	ErrInvalidSendConfigPatch = errors.New("invalid send config change")
+	// ErrInvalidAlbumBatch is returned for a batch edit that cannot be
+	// applied as asked: nothing selected, nothing to change, a bad mode.
+	ErrInvalidAlbumBatch = errors.New("invalid album batch")
+)
+
+// AlbumBatchChange is one edit the dashboard lays over many albums at once.
+type AlbumBatchChange struct {
+	// SendMode sets every album's mode; empty keeps each album's own.
+	SendMode AlbumSendMode
+	// Config is laid over each album's send config with ApplyPatch.
+	Config json.RawMessage
+}
+
+// ApplyPatch returns c with patch laid over it, the way the dashboard's batch
+// edit changes many albums at once: a field present in patch replaces the
+// album's value, a field absent keeps it. null resets one of the inherit-able
+// (pointer) fields back to inheriting; a zero value clears any other field. An
+// unknown field is an error rather than silently ignored, because a typo would
+// otherwise change nothing while reporting success.
+//
+// c itself is never changed.
+func (c *AlbumSendConfig) ApplyPatch(patch json.RawMessage) (AlbumSendConfig, error) {
+	out := *c
+	if len(bytes.TrimSpace(patch)) == 0 {
+		return out, nil
+	}
+
+	// The decoder writes through a non-nil pointer rather than replacing it, so
+	// the copy needs booleans of its own or the patch would reach c as well.
+	for _, p := range []**bool{&out.IncludeCover, &out.UseEmbed, &out.ShowImage, &out.ShowThumbnail, &out.ShowTimestamp} {
+		if *p != nil {
+			v := **p
+			*p = &v
+		}
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(patch))
+	dec.DisallowUnknownFields()
+
+	if err := dec.Decode(&out); err != nil {
+		return *c, fmt.Errorf("%w: %w", ErrInvalidSendConfigPatch, err)
+	}
+
+	return out, nil
+}
+
+// JSON encodes the config for send_config_json. Unset fields are left out, so
+// an album with no overrides stores "{}".
+func (c *AlbumSendConfig) JSON() string {
+	b, err := json.Marshal(c)
+	if err != nil {
+		// Every field is a plain value or a pointer to one; this cannot fail.
+		return "{}"
+	}
+
+	return string(b)
 }
 
 // IsNSFW reports whether the album is marked NSFW in its send config. A config

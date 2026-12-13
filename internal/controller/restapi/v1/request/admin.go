@@ -1,6 +1,7 @@
 package request
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
@@ -53,6 +54,21 @@ type DeliveryRuleWrite struct {
 	// Selection weighs a scheduled draw: "uniform" (the default when omitted
 	// or empty) or "rating". Anything else is rejected.
 	Selection string `json:"selection"`
+	// SendMode overrides each drawn album's own send mode on a scheduled
+	// rule: Random, Order, Single, Video or Custom. Omit it, or send "", to
+	// let every album post in its own mode. Other triggers ignore it.
+	SendMode string `json:"send_mode"`
+}
+
+// AlbumBatchUpdate changes several albums at once. Fields left out keep each
+// album's own value.
+type AlbumBatchUpdate struct {
+	IDs []int `json:"ids" validate:"required,min=1,max=500"`
+	// SendMode sets every album's send mode; "" keeps each one's own.
+	SendMode string `json:"send_mode"`
+	// Config is laid over each album's send config: a field present replaces
+	// it, a field absent keeps it, and null resets an inherit-able field.
+	Config json.RawMessage `json:"config"`
 }
 
 // SyncSettingsPut updates the global sync cadence.

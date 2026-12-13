@@ -1198,6 +1198,21 @@ func (mr *MockImageTextsRepoMockRecorder) Reset(ctx, failedOnly any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reset", reflect.TypeOf((*MockImageTextsRepo)(nil).Reset), ctx, failedOnly)
 }
 
+// ResetImages mocks base method.
+func (m *MockImageTextsRepo) ResetImages(ctx context.Context, imageIDs []int) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResetImages", ctx, imageIDs)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ResetImages indicates an expected call of ResetImages.
+func (mr *MockImageTextsRepoMockRecorder) ResetImages(ctx, imageIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetImages", reflect.TypeOf((*MockImageTextsRepo)(nil).ResetImages), ctx, imageIDs)
+}
+
 // Save mocks base method.
 func (m *MockImageTextsRepo) Save(ctx context.Context, t *entity.ImageText) (bool, error) {
 	m.ctrl.T.Helper()

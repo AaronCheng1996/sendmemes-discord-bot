@@ -62,11 +62,33 @@ func (s AlbumSelection) Weight(positiveRating int) float64 {
 // chance. Probability is filled in by DrawPlan; a candidate read straight from
 // the repository leaves it zero.
 type DrawCandidate struct {
-	AlbumID        int     `json:"album_id"`
-	AlbumName      string  `json:"album_name"`
-	PositiveRating int     `json:"positive_rating"`
-	MediaCount     int     `json:"media_count"`
-	Probability    float64 `json:"probability"`
+	AlbumID        int    `json:"album_id"`
+	AlbumName      string `json:"album_name"`
+	PositiveRating int    `json:"positive_rating"`
+	MediaCount     int    `json:"media_count"`
+	// VideoCount is how many of the album's live files are videos. A rule set
+	// to Video mode can only post from an album that has one.
+	VideoCount  int     `json:"video_count"`
+	Probability float64 `json:"probability"`
+}
+
+// ForSendMode narrows the albums in a rule's scope to the ones its send-mode
+// override can post from. Only Video narrows anything: an album without a video
+// has nothing to post in that mode, and drawing it would fail the send. Every
+// other mode, and no override at all, keeps the scope as it is.
+func ForSendMode(inScope []DrawCandidate, mode AlbumSendMode) []DrawCandidate {
+	if mode != AlbumSendModeVideo {
+		return inScope
+	}
+
+	out := make([]DrawCandidate, 0, len(inScope))
+	for _, c := range inScope {
+		if c.VideoCount > 0 {
+			out = append(out, c)
+		}
+	}
+
+	return out
 }
 
 // RecentSend is one album inside the anti-repeat history window: among the

@@ -191,3 +191,43 @@ func TestRulesDigestNeedsAnIntervalAndIsDecorated(t *testing.T) {
 	require.NotNil(t, out.NextRunAt, "a digest rule gets a computed next run like a scheduled one")
 	require.Equal(t, "at 09:00 every Monday", out.ScheduleDescription)
 }
+
+// A scheduled rule keeps the send mode it is given; empty means "each album's
+// own" and is kept as empty, not turned into Random. A mode on any other
+// trigger is dropped, since nothing else posts in an album's mode, and an
+// unknown mode never reaches the repo.
+func TestRulesSendMode(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	rule := func(trigger string, mode entity.AlbumSendMode) entity.DeliveryRule {
+		return entity.DeliveryRule{TriggerType: trigger, ChannelID: "c1", SendInterval: "6h", SendMode: mode}
+	}
+
+	for _, tc := range []struct {
+		in   entity.DeliveryRule
+		want entity.AlbumSendMode
+	}{
+		{rule(entity.TriggerScheduled, ""), ""},
+		{rule(entity.TriggerScheduled, "Single"), entity.AlbumSendModeSingle},
+		{rule(entity.TriggerScheduled, " Video "), entity.AlbumSendModeVideo},
+		{rule(entity.TriggerNewFiles, "Single"), ""},
+		{rule(entity.TriggerDigest, "Random"), ""},
+	} {
+		repo := NewMockDeliveryRulesRepo(gomock.NewController(t))
+		repo.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, r entity.DeliveryRule) (entity.DeliveryRule, error) {
+				require.Equal(t, tc.want, r.SendMode, "%s %q", tc.in.TriggerType, tc.in.SendMode)
+
+				return r, nil
+			})
+		_, err := rulesuc.New(repo).Create(ctx, tc.in)
+		require.NoError(t, err)
+	}
+
+	uc := rulesuc.New(NewMockDeliveryRulesRepo(gomock.NewController(t)))
+	_, err := uc.Create(ctx, rule(entity.TriggerScheduled, "single"))
+	require.ErrorContains(t, err, "invalid album send mode")
+	_, err = uc.Update(ctx, 1, rule(entity.TriggerNewAlbum, "Bogus"))
+	require.ErrorContains(t, err, "invalid album send mode", "checked before the trigger clears it")
+}

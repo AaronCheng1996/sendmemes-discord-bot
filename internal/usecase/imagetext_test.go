@@ -198,3 +198,28 @@ func TestImageTextResetAuditsTheScope(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(3), n)
 }
+
+// The Images page's batch action reads just the selected pictures again, and
+// the audit log names them.
+func TestImageTextResetImages(t *testing.T) {
+	t.Parallel()
+
+	uc, m := imageTextUseCase(t)
+	ctx := context.Background()
+
+	m.texts.EXPECT().ResetImages(ctx, []int{4, 9}).Return(int64(1), nil)
+	m.audit.EXPECT().Insert(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, log entity.AdminAuditLog) error {
+		require.Equal(t, "image_text.reset", log.Action)
+		require.Equal(t, "selected", log.Metadata["scope"])
+		require.Equal(t, []int{4, 9}, log.Metadata["image_ids"])
+
+		return nil
+	})
+
+	n, err := uc.ResetImages(ctx, "", []int{4, 9})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), n)
+
+	_, err = uc.ResetImages(ctx, "", nil)
+	require.ErrorIs(t, err, entity.ErrInvalidImageText)
+}
