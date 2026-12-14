@@ -801,7 +801,12 @@ worker keeps no state, so it can be restarted or rebuilt at any time.
 
 Each picture is read at no more than 1280 px on its longest side (the first
 frame of a GIF, transparency flattened onto white), and its text boxes are
-joined into lines in reading order. Simplified Chinese also gets a Traditional
+joined into lines in reading order. A picture more than three times as long as
+it is wide, such as a long screenshot, keeps its width and is read in
+overlapping 1280 px tiles instead, which keeps its text legible and the reader
+within its memory limit. If the reader is ever killed while reading a picture,
+that picture is recorded as failed when the container restarts, so it cannot
+block the queue. Simplified Chinese also gets a Traditional
 copy (OpenCC `s2twp`), so either script finds it. Search ignores case, spaces
 and full-width forms, because OCR splits and spaces text unpredictably.
 

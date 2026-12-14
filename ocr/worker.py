@@ -42,8 +42,37 @@ SOURCE = "image_text"
 # the detector's cost grows with the pixel count.
 MAX_SIDE = 1280
 
+# A picture longer than this many times its width (or wider than this many
+# times its height) is read in tiles. Shrinking a 602 x 10836 screenshot to
+# 1280 on its long side leaves a strip 71 px wide whose text nobody can read,
+# and the detector then scales that strip's short side back up to 736 px: a
+# 736 x 13000 pass that ran the worker out of memory on every try.
+MAX_ASPECT = 3.0
+
+# Neighbouring tiles share this share of their length, so a line cut at one
+# tile's edge is whole in the next.
+TILE_OVERLAP = 0.25
+
+# Past this many tiles the whole strip is scaled down to fit, bounding the
+# time one picture can take.
+MAX_TILES = 24
+
+# A box this close to a seam was cut by it; the neighbouring tile has the
+# line whole.
+SEAM_MARGIN = 2
+
+# A picture with more pixels than this is not decoded at all: decoding alone
+# would take most of the container's memory.
+MAX_PIXELS = 50_000_000
+
 # A file larger than this is not worth downloading to look for a caption.
 MAX_BYTES = 30 * 1024 * 1024
+
+# The picture being read is noted in this file first. When the kernel kills
+# the worker part way through one (out of memory), the note survives the
+# container's restart and that picture is recorded as failed, instead of being
+# handed out first again on every start and killing the worker each time.
+INFLIGHT_FILE = "/tmp/ocr-reading"
 
 # This many pictures in a row failing for a reason other than the file itself
 # (the media source or the OCR engine) stops the batch: something is down, and
@@ -210,18 +239,37 @@ class Hant:
 # --- images ------------------------------------------------------------------
 
 
-def prepare_image(data: bytes) -> Any:
+@dataclass(frozen=True)
+class Tile:
+    """One piece of a picture, ready for the OCR engine.
+
+    An ordinary picture is a single tile. A long one is cut along its long
+    side; dx and dy place each tile in the (scaled) picture, so boxes from
+    every tile land in one frame and assemble can order them.
+    """
+
+    image: Any  # BGR numpy array, what RapidOCR works in
+    dx: int = 0
+    dy: int = 0
+    vertical: bool = True  # the tiles run top to bottom (False: left to right)
+    cut_start: bool = False  # the tile's top (or left) edge is a seam
+    cut_end: bool = False  # its bottom (or right) edge is a seam
+
+
+def prepare_image(data: bytes) -> list[Tile]:
     """Decode an image for OCR: first frame, flattened onto white, capped size.
 
     Transparency is flattened onto white because a meme with black text on a
-    transparent background would otherwise turn into black on black.
-    Returns a BGR numpy array, which is what RapidOCR works in.
+    transparent background would otherwise turn into black on black. A picture
+    within MAX_ASPECT is scaled to MAX_SIDE on its long side and read whole;
+    a longer one keeps a readable width and is cut into overlapping tiles.
     """
-    import numpy as np
     from PIL import Image
 
     try:
         img = Image.open(io.BytesIO(data))
+        if img.width * img.height > MAX_PIXELS:
+            raise Unreadable(f"{img.width} x {img.height} is more pixels than this reader decodes")
         img.seek(0)  # animated GIF/WebP: the first frame carries the caption often enough
         if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
             rgba = img.convert("RGBA")
@@ -232,10 +280,99 @@ def prepare_image(data: bytes) -> Any:
             img = img.convert("RGB")
     except (OSError, ValueError, Image.DecompressionBombError) as err:
         raise Unreadable(f"not a readable image: {err}") from err
-    if max(img.size) > MAX_SIDE:
-        img.thumbnail((MAX_SIDE, MAX_SIDE))
-    rgb = np.asarray(img)
-    return np.ascontiguousarray(rgb[:, :, ::-1])
+
+    short, long = sorted(img.size)
+    if long <= MAX_ASPECT * short:
+        if long > MAX_SIDE:
+            img.thumbnail((MAX_SIDE, MAX_SIDE))
+        return [Tile(_bgr(img))]
+    return _tiles(img)
+
+
+def _tiles(img: Any) -> list[Tile]:
+    """Cut a long picture into overlapping tiles of at most MAX_SIDE a side."""
+    from PIL import Image
+
+    vertical = img.height > img.width
+    short, long = (img.width, img.height) if vertical else (img.height, img.width)
+
+    size = MAX_SIDE
+    step = int(size * (1 - TILE_OVERLAP))
+    scale = min(1.0, size / short)
+    # Past MAX_TILES, shrink further so the strip fits in that many.
+    scale = min(scale, ((MAX_TILES - 1) * step + size) / long)
+    if scale < 1.0:
+        new = (round(img.width * scale), round(img.height * scale))
+        img = img.resize((max(1, new[0]), max(1, new[1])), Image.Resampling.LANCZOS)
+        long = img.height if vertical else img.width
+
+    starts = list(range(0, max(1, long - size), step))
+    if not starts or starts[-1] + size < long:
+        starts.append(max(0, long - size))
+
+    tiles = []
+    for i, start in enumerate(starts):
+        end = min(long, start + size)
+        crop = img.crop((0, start, img.width, end) if vertical else (start, 0, end, img.height))
+        tiles.append(Tile(
+            _bgr(crop),
+            dx=0 if vertical else start,
+            dy=start if vertical else 0,
+            vertical=vertical,
+            cut_start=i > 0,
+            cut_end=i < len(starts) - 1,
+        ))
+    return tiles
+
+
+def _bgr(img: Any) -> Any:
+    import numpy as np
+
+    return np.ascontiguousarray(np.asarray(img)[:, :, ::-1])
+
+
+def place(tile: Tile, boxes: Sequence[Box]) -> list[Box]:
+    """Move a tile's boxes into the picture's frame, dropping the ones a seam cut."""
+    length = tile.image.shape[0] if tile.vertical else tile.image.shape[1]
+    out = []
+    for b in boxes:
+        start, end = (b.top, b.bottom) if tile.vertical else (b.left, b.right)
+        if (tile.cut_start and start <= SEAM_MARGIN) or (tile.cut_end and end >= length - SEAM_MARGIN):
+            continue
+        out.append(Box(b.text, b.score, b.left + tile.dx, b.top + tile.dy, b.right + tile.dx, b.bottom + tile.dy))
+    return out
+
+
+def dedupe(boxes: Sequence[Box]) -> list[Box]:
+    """Keep one reading of a line that two overlapping tiles both read."""
+    kept: list[Box] = []
+    for b in sorted(boxes, key=lambda b: -b.score):
+        if not any(k.text.strip() == b.text.strip() and _overlap(k, b) > 0.5 for k in kept):
+            kept.append(b)
+    return kept
+
+
+def _overlap(a: Box, b: Box) -> float:
+    """How much of the smaller box the two share, 0 to 1."""
+    w = min(a.right, b.right) - max(a.left, b.left)
+    h = min(a.bottom, b.bottom) - max(a.top, b.top)
+    if w <= 0 or h <= 0:
+        return 0.0
+    smaller = min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top))
+    return (w * h) / smaller if smaller > 0 else 0.0
+
+
+def read_tiles(ocr: Callable[[Any], Any], tiles: Sequence[Tile], min_score: float) -> str:
+    """Run the engine on every tile and assemble the text of the whole picture."""
+    boxes: list[Box] = []
+    for tile in tiles:
+        result = ocr(tile.image)
+        if result is None or result.boxes is None or result.txts is None:
+            continue
+        boxes += place(tile, make_boxes(result.boxes, result.txts, result.scores))
+    if len(tiles) > 1:
+        boxes = dedupe(boxes)
+    return assemble(boxes, min_score)
 
 
 class Reader:
@@ -246,11 +383,8 @@ class Reader:
         self._ocr = new_engine(cfg.model, cfg.threads)
         self._min_score = cfg.min_score
 
-    def read(self, image: Any) -> str:
-        result = self._ocr(image)
-        if result is None or result.boxes is None or result.txts is None:
-            return ""
-        return assemble(make_boxes(result.boxes, result.txts, result.scores), self._min_score)
+    def read(self, tiles: Sequence[Tile]) -> str:
+        return read_tiles(self._ocr, tiles, self._min_score)
 
 
 def engine_name(model: str) -> str:
@@ -291,17 +425,29 @@ def self_test() -> None:
     """
     from PIL import Image, ImageDraw, ImageFont
 
-    img = Image.new("RGB", (720, 120), "white")
-    ImageDraw.Draw(img).text((24, 30), "SEND MEMES 2026", fill="black", font=ImageFont.load_default(size=52))
-    buf = io.BytesIO()
-    img.save(buf, "PNG")
-    image = prepare_image(buf.getvalue())
+    def line_at(height: int, y: int) -> bytes:
+        img = Image.new("RGB", (720, height), "white")
+        ImageDraw.Draw(img).text((24, y), "SEND MEMES 2026", fill="black", font=ImageFont.load_default(size=52))
+        buf = io.BytesIO()
+        img.save(buf, "PNG")
+        return buf.getvalue()
+
+    short = prepare_image(line_at(120, 30))
+    # A long screenshot, read in tiles, with the line across the first seam:
+    # the first tile's half of it is dropped and the second tile reads it whole.
+    tall = prepare_image(line_at(6000, int(MAX_SIDE) - 30))
+    if len(tall) < 2:
+        raise SystemExit("self-test: a 720 x 6000 picture was not cut into tiles")
     for model in MODELS:
-        result = new_engine(model, 1)(image)
-        text = "" if result is None or result.boxes is None else assemble(make_boxes(result.boxes, result.txts, result.scores), 0.5)
+        ocr = new_engine(model, 1)
+        text = read_tiles(ocr, short, 0.5)
         if "2026" not in text:
             raise SystemExit(f"self-test: {model} read {text!r} instead of the test line")
         print(f"self-test: {model} read {text!r}")
+        text = read_tiles(ocr, tall, 0.5)
+        if text.count("2026") != 1:
+            raise SystemExit(f"self-test: {model} read {text!r} from the tiled picture instead of the test line once")
+        print(f"self-test: {model} read {text!r} from {len(tall)} tiles")
 
 # --- talking to the bot --------------------------------------------------------
 
@@ -379,6 +525,67 @@ class Bot:
 # --- the work ------------------------------------------------------------------
 
 
+class Inflight:
+    """The note of which picture is being read; see INFLIGHT_FILE."""
+
+    def __init__(self, path: str | None) -> None:
+        self._path = path
+
+    def mark(self, image_id: int) -> None:
+        if not self._path:
+            return
+        try:
+            with open(self._path, "w", encoding="ascii") as f:
+                f.write(str(image_id))
+        except OSError as err:
+            log.warning("image %d: could not note it as being read: %s", image_id, err)
+
+    def clear(self) -> None:
+        if not self._path:
+            return
+        try:
+            os.remove(self._path)
+        except FileNotFoundError:
+            pass
+        except OSError as err:
+            log.warning("could not clear %s: %s", self._path, err)
+
+    def left_over(self) -> int | None:
+        """The picture a killed worker was reading, if there was one."""
+        if not self._path:
+            return None
+        try:
+            with open(self._path, encoding="ascii") as f:
+                return int(f.read().strip())
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):
+            self.clear()
+            return None
+
+
+def recover(bot: Bot, inflight: Inflight, engine: str) -> None:
+    """Record the picture a killed worker was reading as failed.
+
+    It then takes its turn like any failed picture and is given up on once
+    its retries run out, rather than killing every worker that starts.
+    """
+    image_id = inflight.left_over()
+    if image_id is None:
+        return
+    log.warning("image %d: the worker was killed while reading it; recording it as failed", image_id)
+    try:
+        bot.put(image_id, {
+            "status": "failed", "engine": engine,
+            "error": "the reader was killed while reading it, most likely for running out of memory",
+        })
+    except BotUnavailable:
+        raise  # keep the note and try again on the next pass
+    except Exception as err:
+        log.warning("image %d: result not stored: %s", image_id, err)
+    inflight.clear()
+
+
 @dataclass
 class Tally:
     read: int = 0
@@ -400,8 +607,10 @@ def run_batch(
     engine: str,
     batch: int,
     stop: threading.Event,
+    inflight: Inflight | None = None,
 ) -> Tally | None:
     """Read one batch. Returns None when there was nothing to do."""
+    inflight = inflight or Inflight(None)
     items, remaining = bot.pending(batch)
     if not items:
         return None
@@ -416,6 +625,9 @@ def run_batch(
             if stop.is_set():
                 break
             image_id = int(item["image_id"])
+            # Cleared however the picture ends, short of the process being
+            # killed, which is exactly the case the note is for.
+            inflight.mark(image_id)
             try:
                 text = read(bot.media(image_id))
                 bot.put(image_id, {"status": "done", "text": text, "text_hant": hant(text), "engine": engine})
@@ -442,6 +654,8 @@ def run_batch(
                         error = f"{streak} pictures in a row failed, stopping until the next pass: {err}"
                         log.warning("%s", error)
                         break
+            finally:
+                inflight.clear()
     except BotUnavailable as err:
         error = str(err)
         raise
@@ -479,9 +693,11 @@ def main() -> None:
     def read(data: bytes) -> str:
         return reader.read(prepare_image(data))
 
+    inflight = Inflight(INFLIGHT_FILE)
     while not stop.is_set():
         try:
-            tally = run_batch(bot, read, hant, reader.engine_name, cfg.batch, stop)
+            recover(bot, inflight, reader.engine_name)
+            tally = run_batch(bot, read, hant, reader.engine_name, cfg.batch, stop, inflight)
         except BotUnavailable as err:
             log.warning("bot unavailable, waiting for the next pass: %s", err)
             tally = None

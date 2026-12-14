@@ -76,12 +76,17 @@ class PrepareImageTest(unittest.TestCase):
             with self.assertRaises(worker.Unreadable):
                 worker.prepare_image(data)
 
+    def only(self, data):
+        tiles = worker.prepare_image(data)
+        self.assertEqual(len(tiles), 1)
+        return tiles[0].image
+
     def test_transparency_is_flattened_onto_white(self):
         from PIL import Image
 
         img = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
         img.putpixel((0, 0), (0, 0, 0, 255))
-        arr = worker.prepare_image(self.encode(img))
+        arr = self.only(self.encode(img))
         self.assertEqual(arr.shape, (4, 4, 3))
         self.assertEqual(tuple(arr[3, 3]), (255, 255, 255))
         self.assertEqual(tuple(arr[0, 0]), (0, 0, 0))
@@ -89,22 +94,112 @@ class PrepareImageTest(unittest.TestCase):
     def test_channels_are_bgr(self):
         from PIL import Image
 
-        arr = worker.prepare_image(self.encode(Image.new("RGB", (2, 2), (255, 0, 0))))
+        arr = self.only(self.encode(Image.new("RGB", (2, 2), (255, 0, 0))))
         self.assertEqual(tuple(arr[0, 0]), (0, 0, 255))
 
     def test_large_images_are_capped(self):
         from PIL import Image
 
-        arr = worker.prepare_image(self.encode(Image.new("RGB", (800, 6000), (255, 255, 255)), "JPEG"))
+        arr = self.only(self.encode(Image.new("RGB", (3000, 2000), (255, 255, 255)), "JPEG"))
         self.assertEqual(max(arr.shape[:2]), worker.MAX_SIDE)
+
+    def test_a_long_screenshot_is_cut_into_overlapping_tiles_at_its_own_width(self):
+        from PIL import Image
+
+        # The size of the screenshot that ran the worker out of memory.
+        tiles = worker.prepare_image(self.encode(Image.new("RGB", (602, 10836), (255, 255, 255)), "JPEG"))
+        self.assertGreater(len(tiles), 1)
+        for t in tiles:
+            self.assertTrue(t.vertical)
+            self.assertEqual(t.dx, 0)
+            self.assertEqual(t.image.shape[1], 602, "the width is kept, so the text stays readable")
+            self.assertLessEqual(t.image.shape[0], worker.MAX_SIDE)
+        self.assertEqual([t.cut_start for t in tiles], [False] + [True] * (len(tiles) - 1))
+        self.assertEqual([t.cut_end for t in tiles], [True] * (len(tiles) - 1) + [False])
+        self.assertEqual(tiles[0].dy, 0)
+        self.assertEqual(tiles[-1].dy + tiles[-1].image.shape[0], 10836, "the last tile reaches the bottom")
+        for a, b in zip(tiles, tiles[1:]):
+            self.assertGreater(a.dy + a.image.shape[0], b.dy, "neighbours overlap")
+
+    def test_a_wide_strip_is_cut_left_to_right(self):
+        from PIL import Image
+
+        tiles = worker.prepare_image(self.encode(Image.new("RGB", (6000, 400), (255, 255, 255))))
+        self.assertGreater(len(tiles), 1)
+        self.assertFalse(tiles[0].vertical)
+        self.assertEqual({t.dy for t in tiles}, {0})
+        self.assertEqual(tiles[-1].dx + tiles[-1].image.shape[1], 6000)
+
+    def test_a_very_long_strip_is_scaled_to_fit_the_tile_limit(self):
+        from PIL import Image
+
+        saved = worker.MAX_TILES
+        worker.MAX_TILES = 3
+        try:
+            tiles = worker.prepare_image(self.encode(Image.new("RGB", (300, 9000), (255, 255, 255))))
+        finally:
+            worker.MAX_TILES = saved
+        self.assertLessEqual(len(tiles), 3)
+        self.assertLess(tiles[0].image.shape[1], 300)
+
+    def test_too_many_pixels_is_unreadable_before_decoding(self):
+        from PIL import Image
+
+        saved = worker.MAX_PIXELS
+        worker.MAX_PIXELS = 1000
+        try:
+            with self.assertRaises(worker.Unreadable):
+                worker.prepare_image(self.encode(Image.new("RGB", (40, 40))))
+        finally:
+            worker.MAX_PIXELS = saved
 
     def test_animated_gif_uses_the_first_frame(self):
         from PIL import Image
 
         frames = [Image.new("RGB", (3, 3), c) for c in ((255, 255, 255), (0, 0, 0))]
         data = self.encode(frames[0], "GIF", save_all=True, append_images=frames[1:])
-        arr = worker.prepare_image(data)
+        arr = self.only(data)
         self.assertEqual(tuple(arr[1, 1]), (255, 255, 255))
+
+
+class Result:
+    """The parts of a RapidOCR result read_tiles uses."""
+
+    def __init__(self, boxes):
+        self.boxes = [[[b.left, b.top], [b.right, b.top], [b.right, b.bottom], [b.left, b.bottom]] for b in boxes]
+        self.txts = [b.text for b in boxes]
+        self.scores = [b.score for b in boxes]
+
+
+class TilesTest(unittest.TestCase):
+    def tile(self, height, dy, cut_start, cut_end):
+        import numpy as np
+
+        return worker.Tile(np.zeros((height, 100, 3), dtype=np.uint8), dy=dy, cut_start=cut_start, cut_end=cut_end)
+
+    def test_place_moves_boxes_and_drops_the_ones_a_seam_cut(self):
+        t = self.tile(1000, 500, cut_start=True, cut_end=True)
+        kept = worker.place(t, [box("頂", 0, 0, 50, 30), box("中", 0, 400, 50, 440), box("底", 0, 980, 50, 1000)])
+        self.assertEqual([(b.text, b.top, b.bottom) for b in kept], [("中", 900, 940)])
+
+    def test_picture_edges_are_not_seams(self):
+        t = self.tile(1000, 0, cut_start=False, cut_end=False)
+        self.assertEqual(len(worker.place(t, [box("頂", 0, 0, 50, 30), box("底", 0, 980, 50, 1000)])), 2)
+
+    def test_dedupe_keeps_one_reading_of_a_line_in_the_overlap(self):
+        boxes = [box("重複", 0, 100, 80, 130, 0.8), box("重複", 1, 101, 80, 131, 0.9), box("重複", 0, 600, 80, 630)]
+        kept = worker.dedupe(boxes)
+        self.assertEqual(len(kept), 2, "the same words further down are another line")
+        self.assertIn(0.9, [b.score for b in kept])
+
+    def test_read_tiles_joins_the_tiles_in_reading_order(self):
+        tiles = [self.tile(1280, 0, False, True), self.tile(1280, 960, True, False)]
+        answers = iter([
+            Result([box("第一行", 0, 1000, 90, 1040), box("半", 0, 1250, 90, 1280)]),
+            Result([box("第一行", 0, 40, 90, 80), box("半行", 0, 290, 90, 330), box("最後", 0, 1200, 90, 1240)]),
+        ])
+        text = worker.read_tiles(lambda image: next(answers), tiles, 0.5)
+        self.assertEqual(text, "第一行\n半行\n最後")
 
 
 class FakeBot:
@@ -205,6 +300,54 @@ class RunBatchTest(unittest.TestCase):
             self.run_batch(bot)
         self.assertEqual(bot.runs[0]["status"], "failed")
         self.assertEqual(bot.runs[0]["error"], "gone")
+
+
+class InflightTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+
+        self.path = tempfile.mktemp(prefix="ocr-reading-")
+        self.inflight = worker.Inflight(self.path)
+
+    def tearDown(self):
+        self.inflight.clear()
+
+    def test_the_picture_is_noted_while_it_is_read_and_cleared_after(self):
+        seen = []
+
+        def read(data):
+            seen.append(self.inflight.left_over())
+            return ""
+
+        bot = FakeBot([{"image_id": 4}, {"image_id": 5}], fail_media=[5])
+        worker.run_batch(bot, read, lambda t: "", "test-engine", 10, threading.Event(), self.inflight)
+        self.assertEqual(seen, [4])
+        self.assertIsNone(self.inflight.left_over(), "cleared after success and after failure")
+
+    def test_a_picture_that_killed_the_worker_is_recorded_as_failed(self):
+        self.inflight.mark(4765)
+        bot = FakeBot([])
+        worker.recover(bot, self.inflight, "test-engine")
+        self.assertEqual(bot.puts[4765]["status"], "failed")
+        self.assertIn("killed", bot.puts[4765]["error"])
+        self.assertIsNone(self.inflight.left_over())
+
+    def test_the_note_is_kept_while_the_bot_is_down(self):
+        self.inflight.mark(9)
+        bot = FakeBot([])
+
+        def put(image_id, result):
+            raise worker.BotUnavailable("gone")
+
+        bot.put = put
+        with self.assertRaises(worker.BotUnavailable):
+            worker.recover(bot, self.inflight, "test-engine")
+        self.assertEqual(self.inflight.left_over(), 9)
+
+    def test_nothing_left_over_does_nothing(self):
+        bot = FakeBot([])
+        worker.recover(bot, self.inflight, "test-engine")
+        self.assertEqual(bot.puts, {})
 
 
 class ConfigTest(unittest.TestCase):
