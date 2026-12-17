@@ -54,9 +54,10 @@ type DeliveryRuleWrite struct {
 	// Selection weighs a scheduled draw: "uniform" (the default when omitted
 	// or empty) or "rating". Anything else is rejected.
 	Selection string `json:"selection"`
-	// SendMode overrides each drawn album's own send mode on a scheduled
-	// rule: Random, Order, Single, Video or Custom. Omit it, or send "", to
-	// let every album post in its own mode. Other triggers ignore it.
+	// SendMode overrides each album's own send mode on a scheduled or catalog
+	// rule: Random, Order, Single, Video or Custom (Video is refused on a
+	// catalog). Omit it, or send "", to let every album post in its own mode.
+	// Other triggers ignore it.
 	SendMode string `json:"send_mode"`
 }
 
