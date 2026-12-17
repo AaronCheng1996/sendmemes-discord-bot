@@ -21,6 +21,9 @@ const (
 	TaskRunSourceScheduledSend = "scheduled_send"
 	TaskRunSourceSync          = "sync"
 	TaskRunSourceDigest        = "digest"
+	// TaskRunSourceCatalog covers a catalog rule's forum posts: a backfill
+	// pass, and what a sync changed in the catalog.
+	TaskRunSourceCatalog = "catalog"
 )
 
 // taskRunLimits bound what one row may carry, so a misbehaving ingest client

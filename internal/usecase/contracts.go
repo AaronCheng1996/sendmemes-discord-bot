@@ -110,6 +110,29 @@ type (
 		FirstScheduledChannel(ctx context.Context) (channelID string, historySize int, found bool, err error)
 	}
 
+	// Catalog tracks the forum posts album catalog rules keep, one per album
+	// per forum. Opening and editing the posts is the bot's job; this only
+	// remembers them.
+	Catalog interface {
+		// Post returns the post channelID keeps for albumID; found is false
+		// when it has none.
+		Post(ctx context.Context, channelID string, albumID int) (post entity.CatalogPost, found bool, err error)
+		// PostByThread returns the post whose thread (and starter message) is
+		// threadID.
+		PostByThread(ctx context.Context, threadID string) (post entity.CatalogPost, found bool, err error)
+		// PostsForAlbum returns every post any forum keeps for albumID.
+		PostsForAlbum(ctx context.Context, albumID int) ([]entity.CatalogPost, error)
+		// Remember records an opened post, replacing whatever its forum kept
+		// for the album.
+		Remember(ctx context.Context, post *entity.CatalogPost) error
+		// Forget drops the post channelID keeps for albumID, so the next pass
+		// opens a fresh one.
+		Forget(ctx context.Context, channelID string, albumID int) error
+		// Unposted returns the albums in filter's scope with files that
+		// channelID has no post for, oldest first.
+		Unposted(ctx context.Context, channelID string, filter entity.AlbumPathFilter) ([]entity.Album, error)
+	}
+
 	// Digests builds the recap a digest rule posts.
 	Digests interface {
 		// Summarize reports what rule's scope gained in the period ending now.
@@ -198,6 +221,10 @@ type (
 		SendRuleTest(ctx context.Context, ruleID int64, albumID int) (entity.ManualScheduleTriggerResult, error)
 		// TriggerSyncNow runs a pCloud sync immediately and posts notifications.
 		TriggerSyncNow(ctx context.Context) (entity.SyncReport, error)
+		// BackfillCatalog posts every album in catalog rule ruleID's scope
+		// that its forum has no post for yet, oldest first. Wraps
+		// entity.ErrNotCatalogRule for a rule of another trigger type.
+		BackfillCatalog(ctx context.Context, ruleID int64) (entity.CatalogBackfillResult, error)
 		GetDiscordStatus(ctx context.Context) (connected bool, user string)
 	}
 
@@ -319,6 +346,10 @@ type (
 		// TestRule queues a preview of ruleID (styled exactly as that rule would
 		// style it) as a background job. albumID 0 picks a random album.
 		TestRule(ctx context.Context, ruleID int64, albumID int, actor string) (entity.Job, error)
+		// BackfillCatalog queues a pass that posts every album catalog rule
+		// ruleID's forum has no post for yet. Wraps entity.ErrNotCatalogRule
+		// for a rule of another trigger type.
+		BackfillCatalog(ctx context.Context, ruleID int64, actor string) (entity.Job, error)
 		RecordAudit(ctx context.Context, actor, action, targetType, targetID string, metadata map[string]any) error
 		// ListSyncEvents returns paginated sync discovery events, newest first.
 		ListSyncEvents(ctx context.Context, offset, limit int) ([]entity.SyncEvent, int, error)

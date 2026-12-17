@@ -180,6 +180,27 @@ type (
 		Count(ctx context.Context) (int, error)
 	}
 
+	// CatalogPostsRepo remembers which forum post an album catalog keeps for
+	// each album. A post is keyed by its forum and album, not by the rule.
+	CatalogPostsRepo interface {
+		// Get returns the post channelID keeps for albumID; found is false
+		// when it has none.
+		Get(ctx context.Context, channelID string, albumID int) (post entity.CatalogPost, found bool, err error)
+		// GetByThread returns the post whose thread is threadID.
+		GetByThread(ctx context.Context, threadID string) (post entity.CatalogPost, found bool, err error)
+		// ListByAlbum returns every post any forum keeps for albumID.
+		ListByAlbum(ctx context.Context, albumID int) ([]entity.CatalogPost, error)
+		// Save records post, replacing whatever its forum kept for the album.
+		Save(ctx context.Context, post *entity.CatalogPost) error
+		// Delete forgets the post channelID keeps for albumID. Forgetting one
+		// it never had is not an error.
+		Delete(ctx context.Context, channelID string, albumID int) error
+		// ListUnposted returns the albums in filter's scope that channelID has
+		// no post for: not missing, holding at least one live file, oldest
+		// first.
+		ListUnposted(ctx context.Context, channelID string, filter entity.AlbumPathFilter) ([]entity.Album, error)
+	}
+
 	// AppSettingsRepo persists global runtime settings (single row).
 	AppSettingsRepo interface {
 		Get(ctx context.Context) (entity.AppSettings, bool, error)

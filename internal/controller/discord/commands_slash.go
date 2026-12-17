@@ -77,6 +77,7 @@ var slashCommands = []*discordgo.ApplicationCommand{
 							{Name: "digest", Value: "digest"},
 							{Name: "new_album", Value: "new_album"},
 							{Name: "new_files", Value: "new_files"},
+							{Name: "catalog (forum channel)", Value: "catalog"},
 						},
 					},
 					{Type: discordgo.ApplicationCommandOptionChannel, Name: "channel", Description: "Target channel", Required: true},
@@ -195,16 +196,23 @@ func (b *Bot) cmdFullAlbumButton(s *discordgo.Session, i *discordgo.InteractionC
 			return
 		}
 
-		thread, err := b.startAlbumThread(channelID, messageID, album.Name)
+		threadID, created, err := b.albumThread(channelID, messageID, album.Name)
 		if err != nil {
 			// Most commonly the message already has a thread (someone pressed first).
 			b.vlog("cmdFullAlbumButton ThreadStart %q: %v", album.Name, err)
 			b.editInteractionContent(s, i, fmt.Sprintf("Full album **%s** has already been posted.", album.Name))
 			return
 		}
+		// Inside a thread — a catalog post, say — no new thread marks the album
+		// as posted, so the button itself does: the first press takes it away.
+		if !created && !b.claimFullAlbumButton(channelID, messageID) {
+			b.editInteractionContent(s, i, fmt.Sprintf("Full album **%s** has already been posted here.", album.Name))
 
-		sent, remaining := b.sendFullAlbumPage(ctx, thread.ID, album, post.Cover, post.HasCover, post.Images, 0)
-		b.editInteractionContent(s, i, fullAlbumSummary(album.Name, thread.ID, sent, remaining))
+			return
+		}
+
+		sent, remaining := b.sendFullAlbumPage(ctx, threadID, album, post.Cover, post.HasCover, post.Images, 0)
+		b.editInteractionContent(s, i, fullAlbumSummary(album.Name, threadID, sent, remaining))
 		b.vlog("full-album button completed for %s: album=%q total=%d", user, album.Name, post.Total())
 	}()
 }
@@ -390,15 +398,16 @@ func (b *Bot) cmdFullAlbum(s *discordgo.Session, i *discordgo.InteractionCreate)
 			b.l.Error(fmt.Errorf("cmdFullAlbum InteractionResponse: %w", err))
 			return
 		}
-		thread, err := b.startAlbumThread(msg.ChannelID, msg.ID, albumName)
+
+		threadID, _, err := b.albumThread(msg.ChannelID, msg.ID, albumName)
 		if err != nil {
 			b.l.Error(fmt.Errorf("cmdFullAlbum ThreadStart: %w", err))
 			b.editInteractionContent(s, i, "Failed to create thread.")
 			return
 		}
 
-		sent, remaining := b.sendFullAlbumPage(ctx, thread.ID, post.Album, post.Cover, post.HasCover, post.Images, 0)
-		b.editInteractionContent(s, i, fullAlbumSummary(albumName, thread.ID, sent, remaining))
+		sent, remaining := b.sendFullAlbumPage(ctx, threadID, post.Album, post.Cover, post.HasCover, post.Images, 0)
+		b.editInteractionContent(s, i, fullAlbumSummary(albumName, threadID, sent, remaining))
 		b.vlog("/full_album completed for %s: album=%q total=%d", user, albumName, post.Total())
 	}()
 }

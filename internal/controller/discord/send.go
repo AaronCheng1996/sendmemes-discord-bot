@@ -81,6 +81,11 @@ func albumLabel(album entity.Album) string {
 // fit — and named neither the album nor the size involved.
 func (b *Bot) reportDeliveryFailure(channelID string, album entity.Album, err error) {
 	b.l.Error(fmt.Errorf("deliver %q: %w", album.Name, err))
+
+	if b.isForum(channelID) {
+		// A forum takes posts, not messages: there is nowhere to say it.
+		return
+	}
 	var text string
 	if errors.Is(err, errNothingFits) {
 		text = fmt.Sprintf(
@@ -102,7 +107,8 @@ func (b *Bot) reportDeliveryFailure(channelID string, album entity.Album, err er
 // went unnoticed for a year.
 func (b *Bot) noteSendFailure(channelID, what string, files []fileEntry, err error) {
 	b.l.Error(fmt.Errorf("send to %s (%s): %w", channelID, what, err))
-	if !b.claimFailureNotice(channelID) {
+
+	if b.isForum(channelID) || !b.claimFailureNotice(channelID) {
 		return
 	}
 	notice := sendFailureNotice(what, files, err, b.uploadLimit(channelID))
@@ -140,19 +146,43 @@ func (b *Bot) claimFailureNotice(channelID string) bool {
 //
 // what names the subject for the failure notice; empty is allowed.
 func (b *Bot) sendWithBackoff(channelID, what string, entries []fileEntry, payload *discordgo.MessageSend) *discordgo.Message {
+	msg, last, err := b.postWithBackoff("channel "+channelID, entries, payload,
+		func(p *discordgo.MessageSend) (*discordgo.Message, error) {
+			return b.session.ChannelMessageSendComplex(channelID, p)
+		})
+	if err != nil {
+		b.noteSendFailure(channelID, what, last, err)
+
+		return nil
+	}
+
+	return msg
+}
+
+// postWithBackoff is the retry loop behind sendWithBackoff and a forum post's
+// first message: it calls send with entries attached, and halves them each
+// time Discord answers 40005. On failure it returns the entries the last
+// attempt carried, which is what a failure notice should name.
+func (b *Bot) postWithBackoff(
+	where string,
+	entries []fileEntry,
+	payload *discordgo.MessageSend,
+	send func(*discordgo.MessageSend) (*discordgo.Message, error),
+) (*discordgo.Message, []fileEntry, error) {
 	for {
 		payload.Files = entriesToFiles(entries)
-		msg, err := b.session.ChannelMessageSendComplex(channelID, payload)
+
+		msg, err := send(payload)
 		if err == nil {
-			return msg
+			return msg, entries, nil
 		}
 		// Keep the first attachment: an embed's attachment:// image points at it.
 		if restErrorCode(err) != discordgo.ErrCodeRequestEntityTooLarge || len(entries) <= 1 {
-			b.noteSendFailure(channelID, what, entries, err)
-			return nil
+			return nil, entries, err
 		}
+
 		entries = entries[:len(entries)/2]
-		b.l.Warn("channel %s rejected the message as too large, retrying with %d attachment(s)", channelID, len(entries))
+		b.l.Warn("%s rejected the message as too large, retrying with %d attachment(s)", where, len(entries))
 	}
 }
 

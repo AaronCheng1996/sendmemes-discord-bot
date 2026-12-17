@@ -195,7 +195,8 @@ func (b *Bot) msgAlbum(ctx context.Context, s *discordgo.Session, channelID, alb
 
 func (b *Bot) msgFullAlbum(ctx context.Context, s *discordgo.Session, channelID, albumName string) {
 	b.vlog("!full_album received in channel %s: album=%q", channelID, albumName)
-	initMsg, err := s.ChannelMessageSend(channelID, fmt.Sprintf("Creating thread for album **%s**…", albumName))
+
+	initMsg, err := s.ChannelMessageSend(channelID, fmt.Sprintf("Posting full album **%s**…", albumName))
 	if err != nil {
 		b.l.Error(fmt.Errorf("msgFullAlbum ChannelMessageSend: %w", err))
 		return
@@ -208,7 +209,7 @@ func (b *Bot) msgFullAlbum(ctx context.Context, s *discordgo.Session, channelID,
 		return
 	}
 
-	thread, err := b.startAlbumThread(channelID, initMsg.ID, albumName)
+	threadID, _, err := b.albumThread(channelID, initMsg.ID, albumName)
 	if err != nil {
 		b.l.Error(fmt.Errorf("msgFullAlbum ThreadStart: %w", err))
 		_, _ = s.ChannelMessageEdit(channelID, initMsg.ID, "Failed to create thread.")
@@ -216,8 +217,10 @@ func (b *Bot) msgFullAlbum(ctx context.Context, s *discordgo.Session, channelID,
 	}
 
 	b.vlog("!full_album %q: total=%d images, hasCover=%v", albumName, post.Total(), post.HasCover)
-	sent, remaining := b.sendFullAlbumPage(ctx, thread.ID, post.Album, post.Cover, post.HasCover, post.Images, 0)
+	sent, remaining := b.sendFullAlbumPage(ctx, threadID, post.Album, post.Cover, post.HasCover, post.Images, 0)
 
-	_, _ = s.ChannelMessageEdit(channelID, initMsg.ID, fullAlbumSummary(albumName, thread.ID, sent, remaining))
+	if _, err = s.ChannelMessageEdit(channelID, initMsg.ID, fullAlbumSummary(albumName, threadID, sent, remaining)); err != nil {
+		b.l.Error(fmt.Errorf("msgFullAlbum summary: %w", err))
+	}
 	b.vlog("!full_album completed in channel %s: album=%q total=%d", channelID, albumName, post.Total())
 }

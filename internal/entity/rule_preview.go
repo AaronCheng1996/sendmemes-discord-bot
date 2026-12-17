@@ -37,6 +37,9 @@ type RulePreview struct {
 	// AlbumsInScope counts the albums the rule's filter covers that are not
 	// missing.
 	AlbumsInScope int `json:"albums_in_scope"`
+	// CatalogUnposted counts, for a catalog rule, the albums in scope with
+	// files that its forum has no post for yet: what a backfill would post.
+	CatalogUnposted int `json:"catalog_unposted"`
 	// EligibleAlbums counts the albums the next draw may pick without the
 	// history window resetting; 0 when it has to reset.
 	EligibleAlbums int `json:"eligible_albums"`

@@ -94,6 +94,15 @@ func (uc *UseCase) PreviewRule(ctx context.Context, id int64, count int) (entity
 
 		out.AlbumsInScope = plan.InScope
 
+		if rule.TriggerType == entity.TriggerCatalog && uc.catalog != nil {
+			unposted, cerr := uc.catalog.Unposted(ctx, rule.ChannelID, rule.AlbumFilter)
+			if cerr != nil {
+				return entity.RulePreview{}, cerr
+			}
+
+			out.CatalogUnposted = len(unposted)
+		}
+
 		return out, nil
 	}
 

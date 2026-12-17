@@ -35,6 +35,7 @@ type Bot struct {
 	runsUC        usecase.TaskRuns
 	digestUC      usecase.Digests
 	alertsUC      usecase.Alerts
+	catalogUC     usecase.Catalog
 	session       *discordgo.Session
 	httpClient    *http.Client
 	mu            sync.Mutex
@@ -52,6 +53,17 @@ type Bot struct {
 	// send-failure notices.
 	noticeMu   sync.Mutex
 	lastNotice map[string]time.Time
+
+	// catalogMu serializes opening catalog posts, so a backfill and a sync
+	// can never open two posts for one album. backfills holds the catalog
+	// rules with a backfill running, under backfillMu.
+	catalogMu  sync.Mutex
+	backfillMu sync.Mutex
+	backfills  map[int64]bool
+
+	// pressedButtons holds the messages whose Full-album button was pressed
+	// inside a thread and could not be taken off (see claimFullAlbumButton).
+	pressedButtons sync.Map
 }
 
 // NewBot creates a Discord bot that delegates to use cases.
@@ -65,6 +77,7 @@ func NewBot(
 	runsUC usecase.TaskRuns,
 	digestUC usecase.Digests,
 	alertsUC usecase.Alerts,
+	catalogUC usecase.Catalog,
 ) (*Bot, error) {
 	s, err := discordgo.New("Bot " + cfg.Discord.Token)
 	if err != nil {
@@ -91,6 +104,7 @@ func NewBot(
 		runsUC:        runsUC,
 		digestUC:      digestUC,
 		alertsUC:      alertsUC,
+		catalogUC:     catalogUC,
 		session:       s,
 		// Separate client for pCloud downloads (same generous timeout).
 		httpClient: &http.Client{Timeout: downloadTimeout},
@@ -98,6 +112,7 @@ func NewBot(
 		reactMap:   make(map[string]int),
 		reactQueue: make([]string, 0, reactMapMaxSize),
 		lastNotice: make(map[string]time.Time),
+		backfills:  make(map[int64]bool),
 	}
 	s.AddHandler(b.handleReady)
 	s.AddHandler(b.handleMessageCreate)

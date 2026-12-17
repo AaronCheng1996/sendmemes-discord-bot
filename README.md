@@ -90,6 +90,8 @@ other options.
     files in an existing album, post the new media to the rule's channel.
   - `digest` — every `send_interval`, post a recap of what the library gained
     since the previous digest instead of an album (see [Digest rules](#digest-rules)).
+  - `catalog` — keep one post per album in a forum channel: a new album opens
+    one, its new files go into it (see [Album catalogs](#album-catalogs)).
 
   Rules are managed from the admin UI or the `/schedule` slash/prefix command
   (`list` / `add` / `remove`). A goroutine per `scheduled` and `digest` rule is
@@ -518,6 +520,56 @@ Week of {period}: {new_album_count} new albums, +{new_file_count} files
 
 Each digest is recorded in `task_runs` with source `digest`.
 
+### Album catalogs
+
+A rule with `trigger_type: "catalog"` turns a Discord **forum** (or media)
+channel into a catalog of the library: one post per album, named after the
+album. Its `channel_id` is the forum; `album_filter` decides which albums get a
+post, `message_style` how each post's first message reads, and `send_mode` its
+shape (empty for each album's own mode; `Video` is refused, since albums
+without a clip would get no post). The first message is the album delivered as
+a scheduled send would deliver it, so the forum's gallery view shows each
+album's cover and its **Full album** button posts the rest of the album into
+the same post.
+
+- **New albums** — a sync that discovers an album opens its post. The first
+  import of an empty database is left alone, as notifications are.
+- **New files** — go into the album's post, worded like a `new_files`
+  discovery post in the app-default style. An album without a post gets one
+  instead. A post deleted on Discord is noticed here and opened again.
+- **Renames** — a renamed album renames its posts and re-tags them.
+- **Existing albums** — the backfill (**Post existing albums** in the rule
+  editor or the rule's menu, or `POST /v1/admin/delivery-rules/:id/catalog-backfill`)
+  posts every album in scope that holds a file and has no post yet, oldest
+  first, one every two seconds and without notifications. It checks first
+  that the channel is a forum and that the bot may post there, and stops
+  after three failures in a row or when the server reaches Discord's limit on
+  active threads; running it again picks up where it stopped.
+
+**Tags.** A post gets every forum tag named after one of the album's folders
+(root first, case-insensitive, at most five), so create tags named after the
+folders you want to browse by — `梗圖`, `麥塊`, `Crawler`. The bot never creates
+tags. A moderated tag is applied only when the bot has Manage Threads. In a
+forum that requires a tag, an album none of whose folders has one is skipped
+and named in the run log.
+
+**Posts belong to the forum, not the rule** (`catalog_posts`, keyed by forum
+and album): two rules aimed at one forum share their posts, and pointing a rule
+at another forum starts that forum's catalog from scratch. A reaction on a
+post's first message raises the album's rating, for as long as the post exists
+(scheduled posts count reactions only on the latest 200, in memory).
+
+**Permissions** in the forum: View Channel, Send Messages (opening a post),
+Attach Files, Embed Links for embed styles, Send Messages in Threads (new files
+and the Full album button) and Add Reactions; Manage Threads only for moderated
+tags. Every backfill and every sync that changed a catalog is recorded in
+`task_runs` with source `catalog`; a failed post fails the run and raises an
+alert.
+
+Any album delivery aimed at a forum opens a post rather than failing, so a
+`scheduled` or `new_album` rule can point at one too — each send then becomes
+its own post, with no catalog bookkeeping.
+
 ### Media sources
 
 `MEDIA_SOURCE` selects where the bot syncs media from:
@@ -560,15 +612,21 @@ Each digest is recorded in `task_runs` with source `digest`.
 - Delivery rules CRUD (`/delivery-rules`) — including per-rule
   `message_style` (format, title, body and the embed options), `album_filter`
   and `selection` (`uniform` or `rating`; omitted or empty means `uniform`,
-  anything else is a `400`) and `send_mode` (a scheduled rule's post format:
-  empty for each album's own, or one of the album send modes; anything else is
-  a `400`, and it is cleared on every other trigger)
+  anything else is a `400`) and `send_mode` (a scheduled or catalog rule's
+  post format: empty for each album's own, or one of the album send modes;
+  anything else is a `400`, `Video` is a `400` on a catalog, and it is cleared
+  on every other trigger)
+- Catalog backfill (`POST /delivery-rules/:id/catalog-backfill`) — queues a job
+  that posts every album a [catalog](#album-catalogs) rule's forum has no post
+  for yet; its result is `{pending, posted, failed, stopped}`. `404` for an
+  unknown rule, `400` for a rule that is not a catalog
 - Rule preview (`GET /delivery-rules/:id/preview?count=5`) — what a rule will
   do next: its next `count` fire times (any rule with a `send_interval`;
   `interval_error` when it does not parse), how many albums its filter covers
   (`albums_in_scope`), and for a scheduled rule the history window its next
   draw skips (`recent`, global `last_sent_at` order, `history_size` long),
-  how many albums remain `eligible_albums`, and up to 20 `candidates` with
+  how many albums remain `eligible_albums`, for a catalog rule how many albums
+  with files have no post yet (`catalog_unposted`), and up to 20 `candidates` with
   each one's `probability` under the rule's `selection`, most likely first.
   When the window covers every album in scope, `eligible_albums` is 0 and the
   candidates are the fallback pool the reset window draws from

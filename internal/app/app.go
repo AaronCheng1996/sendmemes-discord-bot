@@ -20,6 +20,7 @@ import (
 	adminuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/admin"
 	alertsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/alerts"
 	appsettingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/appsettings"
+	cataloguc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/catalog"
 	digestuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/digest"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/images"
 	imagetextuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/imagetext"
@@ -56,6 +57,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	systemRepo := persistent.NewSystemRepo(pg)
 	statsRepo := persistent.NewStatsRepo(pg)
 	imageTextsRepo := persistent.NewImageTextsRepo(pg)
+	catalogPostsRepo := persistent.NewCatalogPostsRepo(pg)
 
 	// Operator alerts come first: the media source and the run log both
 	// report to them. The bot is attached as their poster once it exists.
@@ -83,6 +85,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	rulesUseCase := rulesuc.New(deliveryRulesRepo)
 	taskRunsUseCase := taskrunsuc.New(taskRunsRepo, taskrunsuc.WithObserver(alertsUseCase))
 	digestUseCase := digestuc.New(digestRepo)
+	catalogUseCase := cataloguc.New(catalogPostsRepo)
 
 	// Seed env-derived defaults once (no-op when rows already exist).
 	seedCtx := context.Background()
@@ -94,7 +97,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	}
 
 	// Discord Bot
-	discordBot, err := discord.NewBot(cfg, l, imagesUseCase, syncUseCase, rulesUseCase, appSettingsUseCase, taskRunsUseCase, digestUseCase, alertsUseCase)
+	discordBot, err := discord.NewBot(cfg, l, imagesUseCase, syncUseCase, rulesUseCase, appSettingsUseCase, taskRunsUseCase, digestUseCase, alertsUseCase, catalogUseCase)
 	if err != nil {
 		l.Fatal(fmt.Errorf("app - Run - discord.NewBot: %w", err))
 	}
@@ -106,7 +109,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		vieweruc.NewSigner(cfg.Viewer.APIKey, vieweruc.DefaultMediaURLWindow))
 	imageTextUseCase := imagetextuc.New(imageTextsRepo, imagesRepo, mediaSource, taskRunsRepo, adminAuditRepo)
 	adminUseCase := adminuc.New(albumsRepo, imagesRepo, imagesUseCase, rulesUseCase, appSettingsUseCase, adminAuditRepo, syncEventsRepo, taskRunsUseCase, systemRepo, statsRepo, discordBot, jobsManager, defaultSendMode,
-		adminuc.WithAlerts(alertsUseCase))
+		adminuc.WithAlerts(alertsUseCase), adminuc.WithCatalog(catalogUseCase))
 
 	// HTTP Server (REST API)
 	httpServer := httpserver.New(l,

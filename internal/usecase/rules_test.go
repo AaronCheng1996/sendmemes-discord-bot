@@ -192,10 +192,10 @@ func TestRulesDigestNeedsAnIntervalAndIsDecorated(t *testing.T) {
 	require.Equal(t, "at 09:00 every Monday", out.ScheduleDescription)
 }
 
-// A scheduled rule keeps the send mode it is given; empty means "each album's
-// own" and is kept as empty, not turned into Random. A mode on any other
-// trigger is dropped, since nothing else posts in an album's mode, and an
-// unknown mode never reaches the repo.
+// A scheduled or catalog rule keeps the send mode it is given; empty means
+// "each album's own" and is kept as empty, not turned into Random. A mode on
+// any other trigger is dropped, since nothing else posts in an album's mode,
+// and an unknown mode never reaches the repo.
 func TestRulesSendMode(t *testing.T) {
 	t.Parallel()
 
@@ -213,6 +213,8 @@ func TestRulesSendMode(t *testing.T) {
 		{rule(entity.TriggerScheduled, " Video "), entity.AlbumSendModeVideo},
 		{rule(entity.TriggerNewFiles, "Single"), ""},
 		{rule(entity.TriggerDigest, "Random"), ""},
+		{rule(entity.TriggerCatalog, "Order"), entity.AlbumSendModeOrder},
+		{rule(entity.TriggerCatalog, ""), ""},
 	} {
 		repo := NewMockDeliveryRulesRepo(gomock.NewController(t))
 		repo.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -230,4 +232,6 @@ func TestRulesSendMode(t *testing.T) {
 	require.ErrorContains(t, err, "invalid album send mode")
 	_, err = uc.Update(ctx, 1, rule(entity.TriggerNewAlbum, "Bogus"))
 	require.ErrorContains(t, err, "invalid album send mode", "checked before the trigger clears it")
+	_, err = uc.Create(ctx, rule(entity.TriggerCatalog, "Video"))
+	require.ErrorContains(t, err, "cannot post in Video mode")
 }

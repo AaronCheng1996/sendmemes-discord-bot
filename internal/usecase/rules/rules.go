@@ -3,6 +3,7 @@ package rules
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,6 +12,9 @@ import (
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/schedulespec"
 )
+
+// errCatalogVideo refuses Video on a catalog rule.
+var errCatalogVideo = errors.New("a catalog rule cannot post in Video mode: albums without a video would get no post")
 
 // defaultHistorySize is used when a scheduled rule does not specify one.
 const defaultHistorySize = 10
@@ -122,11 +126,17 @@ func normalize(rule *entity.DeliveryRule) error {
 		return err
 	}
 
-	// Only a scheduled post goes out in an album's send mode. A digest posts a
-	// recap and the event rules post the files a sync found, so a mode kept on
-	// them would read as if it did something.
-	if trigger != entity.TriggerScheduled {
+	// Only a scheduled draw and a catalog post go out in an album's send mode.
+	// A digest posts a recap and the event rules post the files a sync found,
+	// so a mode kept on them would read as if it did something.
+	if !entity.TriggerUsesSendMode(trigger) {
 		mode = ""
+	}
+
+	// A catalog posts every album in its scope, and Video would leave each
+	// album without a clip with nothing to post.
+	if trigger == entity.TriggerCatalog && mode == entity.AlbumSendModeVideo {
+		return errCatalogVideo
 	}
 
 	rule.SendMode = mode

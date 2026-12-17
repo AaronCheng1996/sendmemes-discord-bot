@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -29,6 +30,9 @@ type UseCase struct {
 	jobs        usecase.Jobs
 	// alerts is optional; without it the overview reports alerts as off.
 	alerts usecase.Alerts
+	// catalog counts what a catalog rule's backfill would post; nil leaves
+	// that count at zero.
+	catalog usecase.Catalog
 	// defaultSendMode is applied when CreateAlbum/UpdateAlbum omit a send mode.
 	defaultSendMode entity.AlbumSendMode
 	// started is when this process came up, which is also when the bot's
@@ -41,6 +45,13 @@ type Option func(*UseCase)
 
 // WithAlerts lets the overview report whether failure alerts are on.
 func WithAlerts(a usecase.Alerts) Option { return func(uc *UseCase) { uc.alerts = a } }
+
+// errNoRuntime is returned by a manual trigger when no bot is attached.
+var errNoRuntime = errors.New("runtime trigger is not available")
+
+// WithCatalog lets a catalog rule's preview count the albums its forum has no
+// post for yet.
+func WithCatalog(c usecase.Catalog) Option { return func(uc *UseCase) { uc.catalog = c } }
 
 // New creates admin usecase.
 func New(
@@ -333,6 +344,50 @@ func (uc *UseCase) TestRule(ctx context.Context, ruleID int64, albumID int, acto
 			"message_id": res.MessageID,
 		})
 		return map[string]any{"album": res.AlbumName, "channel_id": res.ChannelID}, nil
+	}), nil
+}
+
+// BackfillCatalog queues a pass that posts every album catalog rule ruleID's
+// forum has no post for yet. The rule is checked here, so a wrong one is a
+// 400 at once rather than a job that fails a moment later.
+func (uc *UseCase) BackfillCatalog(ctx context.Context, ruleID int64, actor string) (entity.Job, error) {
+	if uc.runtime == nil {
+		return entity.Job{}, errNoRuntime
+	}
+
+	rule, err := uc.rules.Get(ctx, ruleID)
+	if err != nil {
+		return entity.Job{}, err
+	}
+
+	if rule.TriggerType != entity.TriggerCatalog {
+		return entity.Job{}, fmt.Errorf("rule %d is a %s rule: %w", ruleID, rule.TriggerType, entity.ErrNotCatalogRule)
+	}
+
+	label := rule.Name
+	if label == "" {
+		label = fmt.Sprintf("rule #%d", rule.ID)
+	}
+
+	return uc.jobs.Start(entity.JobKindCatalogBackfill, label, func(jobCtx context.Context) (map[string]any, error) {
+		res, rerr := uc.runtime.BackfillCatalog(jobCtx, ruleID)
+		result := map[string]any{
+			"pending": res.Pending,
+			"posted":  res.Posted,
+			"failed":  res.Failed,
+		}
+
+		if res.Stopped != "" {
+			result["stopped"] = res.Stopped
+		}
+
+		_ = uc.RecordAudit(jobCtx, actor, "rule.catalog_backfill", "delivery_rule", strconv.FormatInt(ruleID, 10), result)
+
+		if rerr != nil {
+			return nil, rerr
+		}
+
+		return result, nil
 	}), nil
 }
 

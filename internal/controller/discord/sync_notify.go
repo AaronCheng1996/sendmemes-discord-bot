@@ -81,7 +81,7 @@ func (b *Bot) postDiscoveredMedia(ctx context.Context, rule entity.DeliveryRule,
 	caption := formatSyncEventMessage(ev)
 	// SyncEvent carries only id+name, not a full Album (no send mode/rating to
 	// look up here) — albumEmbed degrades gracefully for the missing fields.
-	album := entity.Album{ID: ev.AlbumID, Name: ev.AlbumName}
+	album := entity.Album{ID: ev.AlbumID, Name: ev.AlbumName, SourcePath: ev.AlbumPath}
 	// The album totals are what a caption's "now at N files" line reports, so
 	// they are read once per notification rather than per message below.
 	counts := b.albumCounts(ctx, ev.AlbumID)
@@ -107,8 +107,11 @@ func (b *Bot) postDiscoveredMedia(ctx context.Context, rule entity.DeliveryRule,
 			}
 			files := selected
 			msg := syncMessage(style, ev, album, len(selected), counts, sc, desc)
-			if b.sendStyled(channelID, album, msg, b.resolveThumbURL(ctx, attachable), firstEmbeddableName(files), files, nil) != nil {
+			if sent := b.sendStyled(sc, channelID, album, msg, b.resolveThumbURL(ctx, attachable), firstEmbeddableName(files), files, nil); sent != nil {
 				posted = true
+				// In a forum the first message opened a post; the links
+				// belong in it rather than in a second post.
+				channelID = sent.ChannelID
 			}
 		}
 	}
@@ -138,7 +141,7 @@ func (b *Bot) postDiscoveredMedia(ctx context.Context, rule entity.DeliveryRule,
 				fmt.Fprintf(&sb, "\n…and %d more too large to upload", len(linkOnly)-len(links))
 			}
 			msg := syncMessage(style, ev, album, len(links), counts, sc, sb.String())
-			if b.sendStyled(channelID, album, msg, "", "", nil, nil) != nil {
+			if b.sendStyled(sc, channelID, album, msg, "", "", nil, nil) != nil {
 				posted = true
 			}
 		}
@@ -147,7 +150,7 @@ func (b *Bot) postDiscoveredMedia(ctx context.Context, rule entity.DeliveryRule,
 	// Nothing resolvable (e.g. counts-only event) — post the text summary.
 	if !posted {
 		msg := syncMessage(style, ev, album, 0, counts, sc, caption)
-		if b.sendStyled(channelID, album, msg, "", "", nil, nil) == nil {
+		if b.sendStyled(sc, channelID, album, msg, "", "", nil, nil) == nil {
 			b.l.Error(fmt.Errorf("postDiscoveredMedia fallback %q: failed to send", ev.AlbumName))
 		}
 	}

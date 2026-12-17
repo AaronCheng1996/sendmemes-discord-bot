@@ -18,6 +18,9 @@ const (
 	JobKindSendTest     JobKind = "send_test"
 	JobKindScheduleSend JobKind = "schedule_send"
 	JobKindSync         JobKind = "sync"
+	// JobKindCatalogBackfill posts the albums a catalog rule's forum has no
+	// post for yet.
+	JobKindCatalogBackfill JobKind = "catalog_backfill"
 )
 
 // Job is one background delivery run tracked in memory. It is returned to the

@@ -294,7 +294,7 @@ func (b *Bot) sendDigest(ctx context.Context, rule *entity.DeliveryRule, firedAt
 	m := digestMessage(&style, &summary, sc, time.Local)
 	payload := digestPayload(&m, digestFooter(rule))
 
-	// Not through channelSendEmbed: a digest gets no auto-reaction, since a
+	// Not through sendStyled: a digest gets no auto-reaction, since a
 	// thumbs-up on it would rate nothing.
 	msg := b.sendWithBackoff(rule.ChannelID, "This digest", nil, payload)
 	if msg == nil {

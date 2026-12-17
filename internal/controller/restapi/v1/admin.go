@@ -522,6 +522,28 @@ func (r *V1) testRule(ctx *fiber.Ctx) error {
 	return ctx.Status(http.StatusAccepted).JSON(job)
 }
 
+// backfillCatalog queues a pass that posts every album a catalog rule's forum
+// has no post for yet.
+func (r *V1) backfillCatalog(ctx *fiber.Ctx) error {
+	id, err := parseID64Param(ctx)
+	if err != nil {
+		return errorResponse(ctx, http.StatusBadRequest, "invalid id")
+	}
+
+	job, err := r.a.BackfillCatalog(ctx.UserContext(), id, actorFromCtx(ctx))
+	if err != nil {
+		if errors.Is(err, entity.ErrRuleNotFound) {
+			return errorResponse(ctx, http.StatusNotFound, err.Error())
+		}
+
+		r.l.Error(err, "restapi - v1 - backfillCatalog")
+
+		return errorResponse(ctx, http.StatusBadRequest, err.Error())
+	}
+
+	return ctx.Status(http.StatusAccepted).JSON(job)
+}
+
 func (r *V1) putMessageDefaults(ctx *fiber.Ctx) error {
 	var body request.MessageDefaultsPut
 	if err := ctx.BodyParser(&body); err != nil {

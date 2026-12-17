@@ -65,6 +65,10 @@ type sendContext struct {
 	// lets the album post in its own mode. An album test send leaves it
 	// empty on purpose: that preview is of the album, not of a rule.
 	SendMode entity.AlbumSendMode
+	// Post shapes and reports the forum post a send opens when its channel
+	// is a forum or media channel. Nil still opens one there, just without
+	// anyone hearing why it failed beyond the log.
+	Post *forumPost
 }
 
 // timeTokens are available in every context.
@@ -325,7 +329,13 @@ func parseHexColor(hex string) (int, bool) {
 //
 // embedImage names the attachment to render large inside the embed; it is
 // ignored in plain mode, where Discord previews attachments on its own.
+//
+// A forum or media channel takes no messages, so there the message opens a
+// post named after the album instead (see startForumPost). The returned
+// message's ChannelID is where anything that follows it belongs: the post,
+// in a forum.
 func (b *Bot) sendStyled(
+	sc sendContext,
 	channelID string,
 	album entity.Album,
 	m renderedMessage,
@@ -334,18 +344,62 @@ func (b *Bot) sendStyled(
 	components []discordgo.MessageComponent,
 ) *discordgo.Message {
 	what := albumLabel(album)
-	if !m.UseEmbed {
-		return b.channelSendPlain(channelID, plainContent(m), what, files, components)
+	payload := &discordgo.MessageSend{Components: components}
+
+	if m.UseEmbed {
+		embed := albumEmbed(album, thumbURL, m)
+		if embedImage != "" && m.Style.ImageEnabled() {
+			embed.Image = &discordgo.MessageEmbedImage{URL: "attachment://" + embedImage}
+		}
+
+		payload.Embeds = []*discordgo.MessageEmbed{embed}
+	} else {
+		payload.Content = plainContent(m)
 	}
-	embed := albumEmbed(album, thumbURL, m)
-	if embedImage != "" && m.Style.ImageEnabled() {
-		embed.Image = &discordgo.MessageEmbedImage{URL: "attachment://" + embedImage}
+
+	var msg *discordgo.Message
+
+	if forum, ok := b.forumChannel(channelID); ok {
+		msg = b.openStyledPost(sc, forum, &album, files, payload)
+	} else {
+		msg = b.sendWithBackoff(channelID, what, files, payload)
 	}
-	return b.channelSendEmbed(channelID, embed, what, files, components)
+
+	if msg != nil {
+		b.autoReact(msg.ChannelID, msg.ID)
+	}
+
+	return msg
 }
 
-// channelSendPlain is the non-embed counterpart of channelSendEmbed: same
-// attachments, components and auto-reaction, just no embed wrapper.
+// openStyledPost is sendStyled's forum branch: it opens album's post with
+// payload as the first message, silently when sc asks, and hands a failure
+// back through sc.Post.
+func (b *Bot) openStyledPost(
+	sc sendContext,
+	forum *discordgo.Channel,
+	album *entity.Album,
+	files []fileEntry,
+	payload *discordgo.MessageSend,
+) *discordgo.Message {
+	if sc.Post != nil && sc.Post.Silent {
+		payload.Flags = discordgo.MessageFlagsSuppressNotifications
+	}
+
+	msg, err := b.startForumPost(forum, album, files, payload)
+	if err != nil {
+		b.l.Error(fmt.Errorf("open a post for %s in forum %s: %w", albumLabel(*album), forum.ID, err))
+
+		if sc.Post != nil {
+			sc.Post.Err = err
+		}
+	}
+
+	return msg
+}
+
+// channelSendPlain sends a plain message with attachments and components, and
+// adds the auto-reaction, outside the album styling sendStyled applies.
 func (b *Bot) channelSendPlain(channelID, content, what string, files []fileEntry, components []discordgo.MessageComponent) *discordgo.Message {
 	msg := b.sendWithBackoff(channelID, what, files, &discordgo.MessageSend{
 		Content:    content,
@@ -365,20 +419,6 @@ func (b *Bot) autoReact(channelID, messageID string) {
 	if err := b.session.MessageReactionAdd(channelID, messageID, autoReactEmoji); err != nil {
 		b.l.Error(fmt.Errorf("autoReact: %w", err))
 	}
-}
-
-// channelSendEmbed sends embed alongside optional file attachments and
-// message components (e.g. the Full-album button). Returns the sent message
-// (nil on failure).
-func (b *Bot) channelSendEmbed(channelID string, embed *discordgo.MessageEmbed, what string, files []fileEntry, components []discordgo.MessageComponent) *discordgo.Message {
-	msg := b.sendWithBackoff(channelID, what, files, &discordgo.MessageSend{
-		Embeds:     []*discordgo.MessageEmbed{embed},
-		Components: components,
-	})
-	if msg != nil {
-		b.autoReact(channelID, msg.ID)
-	}
-	return msg
 }
 
 // capitalize upper-cases the first letter, turning an error string into the

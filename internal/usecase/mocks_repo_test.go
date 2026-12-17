@@ -777,6 +777,120 @@ func (mr *MockDeliveryRulesRepoMockRecorder) Update(ctx, rule any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockDeliveryRulesRepo)(nil).Update), ctx, rule)
 }
 
+// MockCatalogPostsRepo is a mock of CatalogPostsRepo interface.
+type MockCatalogPostsRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockCatalogPostsRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockCatalogPostsRepoMockRecorder is the mock recorder for MockCatalogPostsRepo.
+type MockCatalogPostsRepoMockRecorder struct {
+	mock *MockCatalogPostsRepo
+}
+
+// NewMockCatalogPostsRepo creates a new mock instance.
+func NewMockCatalogPostsRepo(ctrl *gomock.Controller) *MockCatalogPostsRepo {
+	mock := &MockCatalogPostsRepo{ctrl: ctrl}
+	mock.recorder = &MockCatalogPostsRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockCatalogPostsRepo) EXPECT() *MockCatalogPostsRepoMockRecorder {
+	return m.recorder
+}
+
+// Delete mocks base method.
+func (m *MockCatalogPostsRepo) Delete(ctx context.Context, channelID string, albumID int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delete", ctx, channelID, albumID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Delete indicates an expected call of Delete.
+func (mr *MockCatalogPostsRepoMockRecorder) Delete(ctx, channelID, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockCatalogPostsRepo)(nil).Delete), ctx, channelID, albumID)
+}
+
+// Get mocks base method.
+func (m *MockCatalogPostsRepo) Get(ctx context.Context, channelID string, albumID int) (entity.CatalogPost, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, channelID, albumID)
+	ret0, _ := ret[0].(entity.CatalogPost)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockCatalogPostsRepoMockRecorder) Get(ctx, channelID, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockCatalogPostsRepo)(nil).Get), ctx, channelID, albumID)
+}
+
+// GetByThread mocks base method.
+func (m *MockCatalogPostsRepo) GetByThread(ctx context.Context, threadID string) (entity.CatalogPost, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetByThread", ctx, threadID)
+	ret0, _ := ret[0].(entity.CatalogPost)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetByThread indicates an expected call of GetByThread.
+func (mr *MockCatalogPostsRepoMockRecorder) GetByThread(ctx, threadID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByThread", reflect.TypeOf((*MockCatalogPostsRepo)(nil).GetByThread), ctx, threadID)
+}
+
+// ListByAlbum mocks base method.
+func (m *MockCatalogPostsRepo) ListByAlbum(ctx context.Context, albumID int) ([]entity.CatalogPost, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByAlbum", ctx, albumID)
+	ret0, _ := ret[0].([]entity.CatalogPost)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByAlbum indicates an expected call of ListByAlbum.
+func (mr *MockCatalogPostsRepoMockRecorder) ListByAlbum(ctx, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByAlbum", reflect.TypeOf((*MockCatalogPostsRepo)(nil).ListByAlbum), ctx, albumID)
+}
+
+// ListUnposted mocks base method.
+func (m *MockCatalogPostsRepo) ListUnposted(ctx context.Context, channelID string, filter entity.AlbumPathFilter) ([]entity.Album, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUnposted", ctx, channelID, filter)
+	ret0, _ := ret[0].([]entity.Album)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUnposted indicates an expected call of ListUnposted.
+func (mr *MockCatalogPostsRepoMockRecorder) ListUnposted(ctx, channelID, filter any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUnposted", reflect.TypeOf((*MockCatalogPostsRepo)(nil).ListUnposted), ctx, channelID, filter)
+}
+
+// Save mocks base method.
+func (m *MockCatalogPostsRepo) Save(ctx context.Context, post *entity.CatalogPost) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Save", ctx, post)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Save indicates an expected call of Save.
+func (mr *MockCatalogPostsRepoMockRecorder) Save(ctx, post any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockCatalogPostsRepo)(nil).Save), ctx, post)
+}
+
 // MockAppSettingsRepo is a mock of AppSettingsRepo interface.
 type MockAppSettingsRepo struct {
 	ctrl     *gomock.Controller

@@ -543,6 +543,120 @@ func (mr *MockRulesMockRecorder) Update(ctx, id, rule any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockRules)(nil).Update), ctx, id, rule)
 }
 
+// MockCatalog is a mock of Catalog interface.
+type MockCatalog struct {
+	ctrl     *gomock.Controller
+	recorder *MockCatalogMockRecorder
+	isgomock struct{}
+}
+
+// MockCatalogMockRecorder is the mock recorder for MockCatalog.
+type MockCatalogMockRecorder struct {
+	mock *MockCatalog
+}
+
+// NewMockCatalog creates a new mock instance.
+func NewMockCatalog(ctrl *gomock.Controller) *MockCatalog {
+	mock := &MockCatalog{ctrl: ctrl}
+	mock.recorder = &MockCatalogMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockCatalog) EXPECT() *MockCatalogMockRecorder {
+	return m.recorder
+}
+
+// Forget mocks base method.
+func (m *MockCatalog) Forget(ctx context.Context, channelID string, albumID int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Forget", ctx, channelID, albumID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Forget indicates an expected call of Forget.
+func (mr *MockCatalogMockRecorder) Forget(ctx, channelID, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Forget", reflect.TypeOf((*MockCatalog)(nil).Forget), ctx, channelID, albumID)
+}
+
+// Post mocks base method.
+func (m *MockCatalog) Post(ctx context.Context, channelID string, albumID int) (entity.CatalogPost, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Post", ctx, channelID, albumID)
+	ret0, _ := ret[0].(entity.CatalogPost)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Post indicates an expected call of Post.
+func (mr *MockCatalogMockRecorder) Post(ctx, channelID, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Post", reflect.TypeOf((*MockCatalog)(nil).Post), ctx, channelID, albumID)
+}
+
+// PostByThread mocks base method.
+func (m *MockCatalog) PostByThread(ctx context.Context, threadID string) (entity.CatalogPost, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PostByThread", ctx, threadID)
+	ret0, _ := ret[0].(entity.CatalogPost)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// PostByThread indicates an expected call of PostByThread.
+func (mr *MockCatalogMockRecorder) PostByThread(ctx, threadID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostByThread", reflect.TypeOf((*MockCatalog)(nil).PostByThread), ctx, threadID)
+}
+
+// PostsForAlbum mocks base method.
+func (m *MockCatalog) PostsForAlbum(ctx context.Context, albumID int) ([]entity.CatalogPost, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PostsForAlbum", ctx, albumID)
+	ret0, _ := ret[0].([]entity.CatalogPost)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PostsForAlbum indicates an expected call of PostsForAlbum.
+func (mr *MockCatalogMockRecorder) PostsForAlbum(ctx, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PostsForAlbum", reflect.TypeOf((*MockCatalog)(nil).PostsForAlbum), ctx, albumID)
+}
+
+// Remember mocks base method.
+func (m *MockCatalog) Remember(ctx context.Context, post *entity.CatalogPost) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Remember", ctx, post)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Remember indicates an expected call of Remember.
+func (mr *MockCatalogMockRecorder) Remember(ctx, post any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Remember", reflect.TypeOf((*MockCatalog)(nil).Remember), ctx, post)
+}
+
+// Unposted mocks base method.
+func (m *MockCatalog) Unposted(ctx context.Context, channelID string, filter entity.AlbumPathFilter) ([]entity.Album, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Unposted", ctx, channelID, filter)
+	ret0, _ := ret[0].([]entity.Album)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Unposted indicates an expected call of Unposted.
+func (mr *MockCatalogMockRecorder) Unposted(ctx, channelID, filter any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Unposted", reflect.TypeOf((*MockCatalog)(nil).Unposted), ctx, channelID, filter)
+}
+
 // MockDigests is a mock of Digests interface.
 type MockDigests struct {
 	ctrl     *gomock.Controller
@@ -954,6 +1068,21 @@ func NewMockAdminRuntime(ctrl *gomock.Controller) *MockAdminRuntime {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockAdminRuntime) EXPECT() *MockAdminRuntimeMockRecorder {
 	return m.recorder
+}
+
+// BackfillCatalog mocks base method.
+func (m *MockAdminRuntime) BackfillCatalog(ctx context.Context, ruleID int64) (entity.CatalogBackfillResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BackfillCatalog", ctx, ruleID)
+	ret0, _ := ret[0].(entity.CatalogBackfillResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BackfillCatalog indicates an expected call of BackfillCatalog.
+func (mr *MockAdminRuntimeMockRecorder) BackfillCatalog(ctx, ruleID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BackfillCatalog", reflect.TypeOf((*MockAdminRuntime)(nil).BackfillCatalog), ctx, ruleID)
 }
 
 // GetDiscordStatus mocks base method.
@@ -1487,6 +1616,21 @@ func NewMockAdmin(ctrl *gomock.Controller) *MockAdmin {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockAdmin) EXPECT() *MockAdminMockRecorder {
 	return m.recorder
+}
+
+// BackfillCatalog mocks base method.
+func (m *MockAdmin) BackfillCatalog(ctx context.Context, ruleID int64, actor string) (entity.Job, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BackfillCatalog", ctx, ruleID, actor)
+	ret0, _ := ret[0].(entity.Job)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BackfillCatalog indicates an expected call of BackfillCatalog.
+func (mr *MockAdminMockRecorder) BackfillCatalog(ctx, ruleID, actor any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BackfillCatalog", reflect.TypeOf((*MockAdmin)(nil).BackfillCatalog), ctx, ruleID, actor)
 }
 
 // CreateAlbum mocks base method.

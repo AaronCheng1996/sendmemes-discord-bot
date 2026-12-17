@@ -1,5 +1,6 @@
 // The bot's side of usecase.AdminRuntime: the dashboard's manual triggers
 // (send now, album and rule previews, sync now) and the connection status.
+// The catalog backfill lives with the rest of the catalog, in catalog.go.
 
 package discord
 
@@ -122,6 +123,7 @@ func (b *Bot) TriggerSyncNow(ctx context.Context) (entity.SyncReport, error) {
 		return entity.SyncReport{}, err
 	}
 	b.notifySyncEvents(ctx, report)
+	b.syncCatalogs(ctx, &report)
 	return report, nil
 }
 

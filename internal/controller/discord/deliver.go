@@ -156,7 +156,8 @@ func (b *Bot) deliverRandom(ctx context.Context, channelID string, album entity.
 	applySpoiler(files, cfg.NSFW)
 	counts := b.albumCounts(ctx, album.ID)
 	msg := albumMessage(style, album, len(files), counts.totalOr(len(imgs)), counts, sc)
-	return b.sendStyled(channelID, album, msg, b.resolveThumbURL(ctx, imgs), firstEmbeddableName(files), files, fullAlbumButtonRow(album.ID))
+
+	return b.sendStyled(sc, channelID, album, msg, b.resolveThumbURL(ctx, imgs), firstEmbeddableName(files), files, fullAlbumButtonRow(album.ID))
 }
 
 // deliverSingle sends exactly one *random* image from the album — cover
@@ -179,7 +180,8 @@ func (b *Bot) deliverSingle(ctx context.Context, channelID string, album entity.
 	applySpoiler(files, cfg.NSFW)
 	counts := b.albumCounts(ctx, album.ID)
 	msg := albumMessage(style, album, len(files), counts.totalOr(len(imgs)), counts, sc)
-	return b.sendStyled(channelID, album, msg, b.resolveThumbURL(ctx, imgs), firstEmbeddableName(files), files, fullAlbumButtonRow(album.ID))
+
+	return b.sendStyled(sc, channelID, album, msg, b.resolveThumbURL(ctx, imgs), firstEmbeddableName(files), files, fullAlbumButtonRow(album.ID))
 }
 
 // deliverComic sends the album as an ordered comic: only the first ordered
@@ -214,7 +216,8 @@ func (b *Bot) deliverComic(ctx context.Context, channelID string, album entity.A
 	if len(first) < totalPages {
 		msg.Body += "\nUse the button below for the rest."
 	}
-	return b.sendStyled(channelID, album, msg, b.resolveThumbURL(ctx, pages), firstEmbeddableName(files), files, fullAlbumButtonRow(album.ID))
+
+	return b.sendStyled(sc, channelID, album, msg, b.resolveThumbURL(ctx, pages), firstEmbeddableName(files), files, fullAlbumButtonRow(album.ID))
 }
 
 // deliverVideo posts one random video from the album. Videos within the
@@ -243,7 +246,8 @@ func (b *Bot) deliverVideo(ctx context.Context, channelID string, album entity.A
 			return nil
 		}
 		applySpoiler(files, cfg.NSFW)
-		return b.sendStyled(channelID, album, msg, "", "", files, nil)
+
+		return b.sendStyled(sc, channelID, album, msg, "", "", files, nil)
 	}
 
 	// Over the upload limit or unknown size: fall back to a permanent public link.
@@ -253,7 +257,8 @@ func (b *Bot) deliverVideo(ctx context.Context, channelID string, album entity.A
 		return nil
 	}
 	msg.Body = strings.TrimSpace(msg.Body + "\n" + url)
-	return b.sendStyled(channelID, album, msg, "", "", nil, nil)
+
+	return b.sendStyled(sc, channelID, album, msg, "", "", nil, nil)
 }
 
 // deliverCustom builds a batch fully driven by the album's send config: unlike
@@ -311,5 +316,6 @@ func (b *Bot) deliverCustom(ctx context.Context, channelID string, album entity.
 
 	counts := b.albumCounts(ctx, album.ID)
 	msg := albumMessage(style, album, sent, counts.totalOr(total), counts, sc)
-	return b.sendStyled(channelID, album, msg, b.resolveThumbURL(ctx, imgs), firstEmbeddableName(files), files, fullAlbumButtonRow(album.ID))
+
+	return b.sendStyled(sc, channelID, album, msg, b.resolveThumbURL(ctx, imgs), firstEmbeddableName(files), files, fullAlbumButtonRow(album.ID))
 }

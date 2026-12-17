@@ -105,6 +105,7 @@ func (b *Bot) doSync() {
 		b.vlog("sync recorded %d activity-log notice(s) (removals/renames); not delivered to Discord", len(report.Notices))
 	}
 	b.notifySyncEvents(ctx, report)
+	b.syncCatalogs(ctx, &report)
 }
 
 // recordSyncRun writes one row to the durable run log describing a sync,

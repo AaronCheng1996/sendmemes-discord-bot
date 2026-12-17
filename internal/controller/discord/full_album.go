@@ -57,6 +57,47 @@ func (b *Bot) loadFullAlbum(ctx context.Context, albumName string) (fullAlbumPos
 	return post, nil
 }
 
+// albumThread returns where a full-album post requested in channelID goes: a
+// new thread hung off messageID, or channelID itself when that is already a
+// thread (a forum post among them), since Discord opens no thread inside
+// another. created reports which.
+func (b *Bot) albumThread(channelID, messageID, albumName string) (threadID string, created bool, err error) {
+	if b.isThread(channelID) {
+		return channelID, false, nil
+	}
+
+	thread, err := b.startAlbumThread(channelID, messageID, albumName)
+	if err != nil {
+		return "", false, err
+	}
+
+	return thread.ID, true, nil
+}
+
+// claimFullAlbumButton lets the first press of a Full-album button inside a
+// thread through and turns the rest away, then takes the button off the
+// message so nobody presses it again. Outside a thread the new thread does
+// this job: Discord refuses a second one on the same message.
+func (b *Bot) claimFullAlbumButton(channelID, messageID string) bool {
+	if _, pressed := b.pressedButtons.LoadOrStore(messageID, true); pressed {
+		return false
+	}
+
+	none := []discordgo.MessageComponent{}
+	if _, err := b.session.ChannelMessageEditComplex(&discordgo.MessageEdit{
+		ID: messageID, Channel: channelID, Components: &none,
+	}); err != nil {
+		// The button stays, so the claim has to stay to keep turning presses away.
+		b.l.Warn("full album: could not remove the button from message %s: %v", messageID, err)
+
+		return true
+	}
+
+	b.pressedButtons.Delete(messageID)
+
+	return true
+}
+
 // startAlbumThread opens the thread a full-album post goes into, hanging it off
 // whichever message the request produced.
 func (b *Bot) startAlbumThread(channelID, messageID, albumName string) (*discordgo.Channel, error) {

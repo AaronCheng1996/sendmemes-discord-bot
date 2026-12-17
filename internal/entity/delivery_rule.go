@@ -18,6 +18,10 @@ const (
 	// TriggerDigest fires every SendInterval with a recap of what the library
 	// gained since the previous fire, instead of an album.
 	TriggerDigest = "digest"
+	// TriggerCatalog keeps one forum post per album: a sync's new album opens
+	// one, its later files go into it, and a backfill posts the albums the
+	// catalog does not have yet. Its channel is a forum or media channel.
+	TriggerCatalog = "catalog"
 )
 
 // DeliveryRule is one configurable Discord delivery rule. Scheduled rules post a
@@ -43,9 +47,10 @@ type DeliveryRule struct {
 	// Selection is how a scheduled draw weighs the albums it may pick. Event
 	// rules store it but never draw, so it has no effect on them.
 	Selection AlbumSelection `json:"selection"`
-	// SendMode overrides the drawn album's own send mode for a scheduled
-	// rule's posts. Empty lets every album post in its own mode. Only a
-	// scheduled rule carries one: nothing else posts through an album's mode.
+	// SendMode overrides the album's own send mode for a scheduled rule's
+	// draws and a catalog rule's posts. Empty lets every album post in its own
+	// mode. No other trigger carries one: nothing else posts through an
+	// album's mode (see TriggerUsesSendMode).
 	SendMode  AlbumSendMode `json:"send_mode"`
 	CreatedAt time.Time     `json:"created_at,omitempty"`
 	UpdatedAt time.Time     `json:"updated_at,omitempty"`
@@ -64,10 +69,10 @@ var ErrInvalidTriggerType = errors.New("invalid trigger type")
 func ParseTriggerType(s string) (string, error) {
 	t := strings.TrimSpace(s)
 	switch t {
-	case TriggerNewAlbum, TriggerNewFiles, TriggerScheduled, TriggerDigest:
+	case TriggerNewAlbum, TriggerNewFiles, TriggerScheduled, TriggerDigest, TriggerCatalog:
 		return t, nil
 	default:
-		return "", fmt.Errorf("%w: %q (want new_album, new_files, scheduled, or digest)", ErrInvalidTriggerType, s)
+		return "", fmt.Errorf("%w: %q (want new_album, new_files, scheduled, digest, or catalog)", ErrInvalidTriggerType, s)
 	}
 }
 
@@ -76,6 +81,14 @@ func ParseTriggerType(s string) (string, error) {
 // need a valid interval and get a computed next run.
 func TriggerFiresOnSchedule(trigger string) bool {
 	return trigger == TriggerScheduled || trigger == TriggerDigest
+}
+
+// TriggerUsesSendMode reports whether rules of this trigger type post albums in
+// an album send mode, and so may override it: a scheduled draw, and a catalog
+// post's first message. A digest posts a recap and the event rules post the
+// files a sync found, so a mode kept on them would read as if it did something.
+func TriggerUsesSendMode(trigger string) bool {
+	return trigger == TriggerScheduled || trigger == TriggerCatalog
 }
 
 // SyncEventTriggerType maps a sync event type to the delivery-rule trigger that
