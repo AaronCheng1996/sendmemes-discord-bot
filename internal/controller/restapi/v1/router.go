@@ -50,6 +50,7 @@ func NewAdminRoutes(adminGroup fiber.Router, a usecase.Admin, l logger.Interface
 
 	adminGroup.Get("/sync-settings", r.getSyncSettings)
 	adminGroup.Put("/sync-settings", r.putSyncSettings)
+	adminGroup.Get("/meta", r.getMeta)
 	adminGroup.Get("/options", r.getOptions)
 	adminGroup.Patch("/options", r.patchOptions)
 	adminGroup.Get("/ingest-key", r.getIngestKeyStatus)

@@ -34,6 +34,21 @@ var (
 	ErrNoAlbumsInScope = errors.New("no albums in scope")
 )
 
+// SelectionSpec describes one selection, for the dashboard's menu.
+type SelectionSpec struct {
+	Selection AlbumSelection `json:"selection"`
+	Label     string         `json:"label"`
+	Help      string         `json:"help"`
+}
+
+// Selections lists every selection, the default first.
+func Selections() []SelectionSpec {
+	return []SelectionSpec{
+		{SelectionUniform, "Uniform", "Every eligible album is equally likely"},
+		{SelectionRating, "Weighted by rating", "Weight = 1 + rating; negative ratings count as 0"},
+	}
+}
+
 // ParseAlbumSelection validates a selection string. Empty means uniform, so a
 // client that predates the field keeps the old behavior; anything else
 // unknown is an error rather than a silent fallback.
@@ -73,11 +88,12 @@ type DrawCandidate struct {
 }
 
 // ForSendMode narrows the albums in a rule's scope to the ones its send-mode
-// override can post from. Only Video narrows anything: an album without a video
-// has nothing to post in that mode, and drawing it would fail the send. Every
-// other mode, and no override at all, keeps the scope as it is.
+// override can post from. Only a mode that needs a video (Video) narrows
+// anything: an album without one has nothing to post in that mode, and drawing
+// it would fail the send. Every other mode, and no override at all, keeps the
+// scope as it is.
 func ForSendMode(inScope []DrawCandidate, mode AlbumSendMode) []DrawCandidate {
-	if mode != AlbumSendModeVideo {
+	if spec, ok := LookupSendMode(mode); !ok || !spec.NeedsVideo {
 		return inScope
 	}
 

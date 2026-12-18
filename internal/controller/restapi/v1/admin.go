@@ -466,6 +466,12 @@ func (r *V1) getSyncSettings(ctx *fiber.Ctx) error {
 	return ctx.Status(http.StatusOK).JSON(out)
 }
 
+// getMeta lists the send modes, triggers, selections and caption placeholders
+// this build knows, for the dashboard's menus.
+func (r *V1) getMeta(ctx *fiber.Ctx) error {
+	return ctx.Status(http.StatusOK).JSON(entity.Meta())
+}
+
 func (r *V1) getOptions(ctx *fiber.Ctx) error {
 	out, err := r.a.GetOptions(ctx.UserContext())
 	if err != nil {

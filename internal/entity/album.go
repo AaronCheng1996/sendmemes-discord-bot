@@ -20,19 +20,23 @@ const (
 	AlbumSendModeCustom AlbumSendMode = "Custom"
 )
 
+// ErrInvalidSendMode is returned for a send mode that is not in SendModes.
+var ErrInvalidSendMode = errors.New("invalid album send mode")
+
 // ParseAlbumSendMode normalizes and validates a send-mode string.
 // It trims surrounding whitespace; an empty string defaults to Random.
-// Accepts Order, Random, Single, Video, and Custom; any other value is an error.
+// Any mode in SendModes is accepted; any other value is an error.
 func ParseAlbumSendMode(s string) (AlbumSendMode, error) {
 	mode := AlbumSendMode(strings.TrimSpace(s))
-	switch mode {
-	case "":
+	if mode == "" {
 		return AlbumSendModeRandom, nil
-	case AlbumSendModeOrder, AlbumSendModeRandom, AlbumSendModeSingle, AlbumSendModeVideo, AlbumSendModeCustom:
-		return mode, nil
-	default:
-		return "", fmt.Errorf("invalid album send mode: %s", mode)
 	}
+
+	if _, ok := LookupSendMode(mode); !ok {
+		return "", fmt.Errorf("%w: %q (want one of %s)", ErrInvalidSendMode, mode, strings.Join(sendModeNames(), ", "))
+	}
+
+	return mode, nil
 }
 
 // ParseRuleSendMode validates a delivery rule's send-mode override. Unlike an

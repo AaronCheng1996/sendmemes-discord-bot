@@ -110,8 +110,16 @@ other options.
   Albums page). `caption` and `nsfw` (spoiler-tagged attachments) apply to
   every mode, not just `Custom`. Set the mode from the admin UI (one album at
   a time, or several at once by ticking them on the Albums page) or the
-  `/album_mode` slash command. A scheduled rule may override it for its own
+  `album_mode` command. A scheduled rule may override it for its own
   posts (see `send_mode` above).
+- **Commands** — every command works both as a slash command and as a `!`
+  message: `/album name:Cats` and `!album Cats` run the same code. A `!`
+  message takes the options in order, one word each, except that the last
+  text option takes the rest of the line (album names have spaces), so it is
+  `!album_mode <mode> <name>` and `!schedule add <trigger> <channel>
+  [interval] [history_size] [name]`. Commands that change configuration
+  (`album_mode`, `schedule add`/`remove`) need Manage Channels on either
+  front end. `!ping` has no slash form.
 - **Videos outside Video mode** — an album may hold clips as well as stills, and
   every mode except `Video` treats them as ordinary attachments: Discord renders
   an uploaded video with its own inline player, so a short clip behaves like a
@@ -639,6 +647,10 @@ its own post, with no catalog bookkeeping.
   `200` with `valid: false`, since the rule editor asks on every keystroke
 - Sync settings read/update (`/sync-settings`) and manual sync
   (`/sync/trigger-now`)
+- Build metadata (`GET /meta`) — the send modes, trigger types, selections and
+  caption placeholders (per context, with help and sample values) this build
+  knows. The dashboard renders its menus and placeholder hints from it, so they
+  cannot drift from what the bot accepts
 - Runtime options (`GET /options`, `PATCH /options`) — settings kept as one JSON
   document in `app_settings.options`. A `PATCH` replaces only the keys it
   sends; an unknown key is a `400`, so a typo is reported rather than dropped.

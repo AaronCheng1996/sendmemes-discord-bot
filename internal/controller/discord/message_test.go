@@ -100,8 +100,8 @@ func TestAlbumEmbed(t *testing.T) {
 	if embed.Thumbnail == nil || embed.Thumbnail.URL != "https://example.com/thumb.png" {
 		t.Errorf("Thumbnail = %+v, want URL set", embed.Thumbnail)
 	}
-	if embed.Color != embedColorByMode[entity.AlbumSendModeOrder] {
-		t.Errorf("Color = %#x, want %#x", embed.Color, embedColorByMode[entity.AlbumSendModeOrder])
+	if embed.Color != embedColor(entity.AlbumSendModeOrder) {
+		t.Errorf("Color = %#x, want %#x", embed.Color, embedColor(entity.AlbumSendModeOrder))
 	}
 
 	noThumb := albumEmbed(entity.Album{ID: 1, Name: "X"}, "", renderedMessage{Body: "desc"})

@@ -1,6 +1,5 @@
 // Typed album delivery: deliverAlbum dispatches on the album's send mode
-// (Random, Single, Order, Video, Custom) to build and post one styled
-// message. Scheduled sends and the dashboard's test previews go through it;
+// (see deliverers) to build and post one styled message. Scheduled sends and the dashboard's test previews go through it;
 // sync discovery posts are built separately in scheduler.go.
 
 package discord
@@ -42,17 +41,28 @@ func (b *Bot) deliverAlbum(ctx context.Context, channelID string, album entity.A
 	// The album is the top layer: base already carries app defaults merged with
 	// the delivery rule, so per-field overrides here win.
 	style := entity.MergeMessageStyle(base, cfg.Style())
-	switch album.SendMode {
-	case entity.AlbumSendModeSingle:
-		return b.deliverSingle(ctx, channelID, album, sc, style, cfg)
-	case entity.AlbumSendModeOrder:
-		return b.deliverComic(ctx, channelID, album, sc, style, cfg)
-	case entity.AlbumSendModeVideo:
-		return b.deliverVideo(ctx, channelID, album, sc, style, cfg)
-	case entity.AlbumSendModeCustom:
-		return b.deliverCustom(ctx, channelID, album, sc, style, cfg)
-	default:
-		return b.deliverRandom(ctx, channelID, album, sc, style, cfg)
+
+	deliver, ok := deliverers()[album.SendMode]
+	if !ok {
+		deliver = (*Bot).deliverRandom
+	}
+
+	return deliver(b, ctx, channelID, album, sc, style, cfg)
+}
+
+// deliverFunc posts one album in one send mode.
+type deliverFunc func(b *Bot, ctx context.Context, channelID string, album entity.Album, sc sendContext, style entity.MessageStyle, cfg entity.AlbumSendConfig) *discordgo.Message
+
+// deliverers maps each send mode in entity.SendModes to how it posts. A test
+// fails if a mode has no entry; an album whose stored mode has none posts as
+// Random.
+func deliverers() map[entity.AlbumSendMode]deliverFunc {
+	return map[entity.AlbumSendMode]deliverFunc{
+		entity.AlbumSendModeRandom: (*Bot).deliverRandom,
+		entity.AlbumSendModeSingle: (*Bot).deliverSingle,
+		entity.AlbumSendModeOrder:  (*Bot).deliverComic,
+		entity.AlbumSendModeVideo:  (*Bot).deliverVideo,
+		entity.AlbumSendModeCustom: (*Bot).deliverCustom,
 	}
 }
 

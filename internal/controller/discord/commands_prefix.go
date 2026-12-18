@@ -1,226 +1,194 @@
+// The ! front end of the command table: "!album Cats" runs the same command as
+// "/album name:Cats", answering with plain channel messages.
+
 package discord
 
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/bwmarrin/discordgo"
-
-	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 )
 
+// commandPrefix starts a message the bot treats as a command.
+const commandPrefix = "!"
+
 func (b *Bot) handleMessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
-	if m.Author.ID == s.State.User.ID {
+	if m.Author == nil || m.Author.ID == s.State.User.ID {
 		return
 	}
+
 	content := strings.TrimSpace(m.Content)
-	if content == "" || content[0] != '!' {
+	if !strings.HasPrefix(content, commandPrefix) {
 		return
 	}
-	cmd, arg, _ := strings.Cut(content[1:], " ")
-	cmd = strings.ToLower(strings.TrimSpace(cmd))
-	arg = strings.TrimSpace(arg)
 
-	ctx := context.Background()
-	switch cmd {
-	case "ping":
-		_, _ = s.ChannelMessageSend(m.ChannelID, "pong")
-	case "image":
-		go b.msgImage(ctx, s, m.ChannelID)
-	case "rng_image":
-		go b.msgRngImage(ctx, s, m.ChannelID)
-	case "rng_album":
-		go b.msgRngAlbum(ctx, s, m.ChannelID)
-	case "album":
-		if arg == "" {
-			_, _ = s.ChannelMessageSend(m.ChannelID, "Usage: `!album <name>`")
-			return
-		}
-		go b.msgAlbum(ctx, s, m.ChannelID, arg)
-	case "full_album":
-		if arg == "" {
-			_, _ = s.ChannelMessageSend(m.ChannelID, "Usage: `!full_album <name>`")
-			return
-		}
-		go b.msgFullAlbum(ctx, s, m.ChannelID, arg)
-	case "schedule":
-		go b.msgSchedule(ctx, s, m, arg)
+	name, rest, _ := strings.Cut(strings.TrimPrefix(content, commandPrefix), " ")
+
+	cmd, ok := findCommand(commands(), strings.ToLower(strings.TrimSpace(name)))
+	if !ok || cmd.SlashOnly {
+		return
 	}
+
+	usage := commandPrefix + cmd.Name
+	rest = strings.TrimSpace(rest)
+
+	if len(cmd.Subcommands) > 0 {
+		subName, subRest, _ := strings.Cut(rest, " ")
+		if subName == "" {
+			subName = cmd.DefaultSub
+		}
+
+		sub, found := findCommand(cmd.Subcommands, strings.ToLower(subName))
+		if !found {
+			_, _ = s.ChannelMessageSend(m.ChannelID, "Usage: `"+subcommandUsage(cmd)+"`")
+			return
+		}
+
+		cmd, rest, usage = sub, strings.TrimSpace(subRest), usage+" "+sub.Name
+	}
+
+	args, ok := parsePrefixArgs(cmd.Options, rest)
+	if !ok {
+		_, _ = s.ChannelMessageSend(m.ChannelID, "Usage: `"+usage+optionUsage(cmd.Options)+"`")
+		return
+	}
+
+	if cmd.Manage && !b.messageAuthorCanManage(s, m) {
+		_, _ = s.ChannelMessageSend(m.ChannelID, "You need Manage Channels permission for that.")
+		return
+	}
+
+	inv := &invocation{
+		ctx:       context.Background(),
+		channelID: m.ChannelID,
+		guildID:   m.GuildID,
+		user:      m.Author.Username,
+		args:      args,
+		reply:     &channelReplier{b: b, s: s, channelID: m.ChannelID},
+	}
+
+	b.vlog("!%s received in channel %s from %s", cmd.Name, m.ChannelID, inv.user)
+
+	go cmd.Run(b, inv)
 }
 
-func (b *Bot) msgSchedule(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, arg string) {
-	args := strings.Fields(arg)
-	if len(args) == 0 || strings.EqualFold(args[0], "list") {
-		rules, err := b.rulesUC.List(ctx)
-		if err != nil {
-			b.l.Error(fmt.Errorf("msgSchedule list: %w", err))
-			_, _ = s.ChannelMessageSend(m.ChannelID, "Failed to load delivery rules.")
-			return
+// parsePrefixArgs reads opts off rest in order: one word each, except a Rest
+// option, which takes the remainder. ok is false when a required option is
+// missing.
+func parsePrefixArgs(opts []commandOption, rest string) (args map[string]string, ok bool) {
+	args = map[string]string{}
+
+	for _, o := range opts {
+		rest = strings.TrimSpace(rest)
+
+		var val string
+		if o.Rest {
+			val, rest = rest, ""
+		} else {
+			val, rest, _ = strings.Cut(rest, " ")
 		}
-		_, _ = s.ChannelMessageSend(m.ChannelID, formatRulesList(rules))
-		return
+
+		if val == "" && o.Required {
+			return nil, false
+		}
+
+		args[o.Name] = val
 	}
 
-	if !b.hasMessageSchedulePermission(s, m) {
-		_, _ = s.ChannelMessageSend(m.ChannelID, "You need Manage Channels permission to manage rules.")
-		return
-	}
+	return args, true
+}
 
-	switch strings.ToLower(args[0]) {
-	case "add":
-		// !schedule add <trigger> <channel> [interval] [history_size]
-		if len(args) < 3 {
-			_, _ = s.ChannelMessageSend(m.ChannelID, "Usage: `!schedule add <scheduled|new_album|new_files> <channel_id|#channel> [interval] [history_size]`")
-			return
-		}
-		rule := entity.DeliveryRule{
-			GuildID:     m.GuildID,
-			TriggerType: strings.TrimSpace(args[1]),
-			ChannelID:   normalizeChannelArg(args[2]),
-			Enabled:     true,
-		}
-		if len(args) >= 4 {
-			rule.SendInterval = strings.TrimSpace(args[3])
-		}
-		if len(args) >= 5 {
-			if h, err := strconv.Atoi(args[4]); err == nil {
-				rule.HistorySize = h
+// optionUsage renders opts for a usage line: " <name> [optional]".
+func optionUsage(opts []commandOption) string {
+	var sb strings.Builder
+
+	for _, o := range opts {
+		label := o.Name
+		if o.Choices != nil {
+			vals := make([]string, 0)
+			for _, c := range o.Choices() {
+				vals = append(vals, c[1])
 			}
+
+			label = strings.Join(vals, "|")
 		}
-		created, err := b.rulesUC.Create(ctx, rule)
-		if err != nil {
-			_, _ = s.ChannelMessageSend(m.ChannelID, "Failed to add rule: "+err.Error())
-			return
+
+		if o.Required {
+			fmt.Fprintf(&sb, " <%s>", label)
+		} else {
+			fmt.Fprintf(&sb, " [%s]", label)
 		}
-		_, _ = s.ChannelMessageSend(m.ChannelID, fmt.Sprintf("Added rule #%d.\n%s", created.ID, formatRuleLine(created)))
-	case "remove":
-		if len(args) < 2 {
-			_, _ = s.ChannelMessageSend(m.ChannelID, "Usage: `!schedule remove <id>`")
-			return
-		}
-		id, err := strconv.ParseInt(args[1], 10, 64)
-		if err != nil {
-			_, _ = s.ChannelMessageSend(m.ChannelID, "id must be a number (see `!schedule list`).")
-			return
-		}
-		if err := b.rulesUC.Delete(ctx, id); err != nil {
-			b.l.Error(fmt.Errorf("msgSchedule remove %d: %w", id, err))
-			_, _ = s.ChannelMessageSend(m.ChannelID, "Failed to remove rule.")
-			return
-		}
-		_, _ = s.ChannelMessageSend(m.ChannelID, fmt.Sprintf("Removed rule #%d.", id))
-	default:
-		_, _ = s.ChannelMessageSend(m.ChannelID, "Usage: `!schedule list | add <trigger> <channel> [interval] [history] | remove <id>`")
 	}
+
+	return sb.String()
 }
 
-func (b *Bot) hasMessageSchedulePermission(s *discordgo.Session, m *discordgo.MessageCreate) bool {
+// subcommandUsage renders a command's subcommands for a usage line.
+func subcommandUsage(cmd command) string {
+	parts := make([]string, len(cmd.Subcommands))
+	for i, sub := range cmd.Subcommands {
+		parts[i] = sub.Name + optionUsage(sub.Options)
+	}
+
+	return commandPrefix + cmd.Name + " " + strings.Join(parts, " | ")
+}
+
+func (b *Bot) messageAuthorCanManage(s *discordgo.Session, m *discordgo.MessageCreate) bool {
 	perms, err := s.State.UserChannelPermissions(m.Author.ID, m.ChannelID)
 	if err != nil {
-		perms, err = s.UserChannelPermissions(m.Author.ID, m.ChannelID)
-		if err != nil {
+		if perms, err = s.UserChannelPermissions(m.Author.ID, m.ChannelID); err != nil {
 			return false
 		}
 	}
-	return perms&discordgo.PermissionManageChannels != 0 || perms&discordgo.PermissionAdministrator != 0
+
+	return canManage(perms)
 }
 
-func normalizeChannelArg(v string) string {
-	v = strings.TrimSpace(v)
-	if strings.HasPrefix(v, "<#") && strings.HasSuffix(v, ">") && len(v) > 3 {
-		return strings.TrimSuffix(strings.TrimPrefix(v, "<#"), ">")
-	}
-	return v
+// channelReplier answers a ! command with channel messages. Once Anchor has
+// posted a placeholder, Text edits it rather than adding another message.
+type channelReplier struct {
+	b         *Bot
+	s         *discordgo.Session
+	channelID string
+	anchorID  string
 }
 
-func (b *Bot) msgImage(ctx context.Context, s *discordgo.Session, channelID string) {
-	b.vlog("!image received in channel %s", channelID)
-	img, err := b.imagesUC.GetImage(ctx)
-	if err != nil {
-		b.l.Error(fmt.Errorf("msgImage: %w", err))
-		_, _ = s.ChannelMessageSend(channelID, "Failed to get image.")
-		return
+func (r *channelReplier) Text(content string) {
+	if r.anchorID != "" {
+		if _, err := r.s.ChannelMessageEdit(r.channelID, r.anchorID, content); err == nil {
+			return
+		}
 	}
-	files, err := b.downloadPool(ctx, []entity.Image{img})
-	if err != nil {
-		b.l.Error(fmt.Errorf("msgImage download: %w", err))
-		return
+
+	if _, err := r.s.ChannelMessageSend(r.channelID, content); err != nil {
+		r.b.l.Error(fmt.Errorf("command reply: %w", err))
 	}
-	b.channelSendFiles(channelID, "", "the default image", files)
-	b.vlog("!image completed in channel %s", channelID)
 }
 
-func (b *Bot) msgRngImage(ctx context.Context, s *discordgo.Session, channelID string) {
-	b.vlog("!rng_image received in channel %s", channelID)
-	img, err := b.imagesUC.GetRandom(ctx)
-	if err != nil {
-		b.l.Error(fmt.Errorf("msgRngImage: %w", err))
-		_, _ = s.ChannelMessageSend(channelID, "Failed to get a random image.")
-		return
+func (r *channelReplier) Files(caption string, files []fileEntry) {
+	what := caption
+	if what == "" {
+		what = "the requested image"
 	}
-	files, err := b.downloadPool(ctx, []entity.Image{img})
-	if err != nil {
-		b.l.Error(fmt.Errorf("msgRngImage download: %w", err))
-		return
-	}
-	b.channelSendFiles(channelID, img.AlbumName, img.AlbumName, files)
-	b.vlog("!rng_image completed in channel %s: album=%q", channelID, img.AlbumName)
+
+	r.b.channelSendFiles(r.channelID, caption, what, files)
 }
 
-func (b *Bot) msgRngAlbum(ctx context.Context, s *discordgo.Session, channelID string) {
-	b.vlog("!rng_album received in channel %s", channelID)
-	imgs, err := b.imagesUC.GetRandomAlbumImages(ctx, albumPoolSize)
-	if err != nil {
-		b.l.Error(fmt.Errorf("msgRngAlbum: %w", err))
-		_, _ = s.ChannelMessageSend(channelID, "Failed to get random album.")
-		return
+func (r *channelReplier) Embed(embed *discordgo.MessageEmbed) {
+	if _, err := r.s.ChannelMessageSendEmbed(r.channelID, embed); err != nil {
+		r.b.l.Error(fmt.Errorf("command reply embed: %w", err))
 	}
-	b.sendAlbumToChannel(ctx, s, channelID, albumNameFrom(imgs), imgs)
-	b.vlog("!rng_album completed in channel %s: album=%q", channelID, albumNameFrom(imgs))
 }
 
-func (b *Bot) msgAlbum(ctx context.Context, s *discordgo.Session, channelID, albumName string) {
-	b.vlog("!album received in channel %s: album=%q", channelID, albumName)
-	imgs, err := b.imagesUC.GetAlbumImages(ctx, albumName, albumPoolSize)
+func (r *channelReplier) Anchor(placeholder string) (channelID, messageID string, err error) {
+	msg, err := r.s.ChannelMessageSend(r.channelID, placeholder)
 	if err != nil {
-		b.l.Error(fmt.Errorf("msgAlbum %q: %w", albumName, err))
-		_, _ = s.ChannelMessageSend(channelID, fmt.Sprintf("Album %q not found or empty.", albumName))
-		return
-	}
-	b.sendAlbumToChannel(ctx, s, channelID, albumName, imgs)
-	b.vlog("!album completed in channel %s: album=%q", channelID, albumName)
-}
-
-func (b *Bot) msgFullAlbum(ctx context.Context, s *discordgo.Session, channelID, albumName string) {
-	b.vlog("!full_album received in channel %s: album=%q", channelID, albumName)
-
-	initMsg, err := s.ChannelMessageSend(channelID, fmt.Sprintf("Posting full album **%s**…", albumName))
-	if err != nil {
-		b.l.Error(fmt.Errorf("msgFullAlbum ChannelMessageSend: %w", err))
-		return
-	}
-	// Loaded before the thread exists so an empty or missing album reports itself
-	// in the channel instead of leaving an empty thread behind.
-	post, err := b.loadFullAlbum(ctx, albumName)
-	if err != nil {
-		_, _ = s.ChannelMessageEdit(channelID, initMsg.ID, capitalize(err.Error())+".")
-		return
+		return "", "", fmt.Errorf("post placeholder: %w", err)
 	}
 
-	threadID, _, err := b.albumThread(channelID, initMsg.ID, albumName)
-	if err != nil {
-		b.l.Error(fmt.Errorf("msgFullAlbum ThreadStart: %w", err))
-		_, _ = s.ChannelMessageEdit(channelID, initMsg.ID, "Failed to create thread.")
-		return
-	}
+	r.anchorID = msg.ID
 
-	b.vlog("!full_album %q: total=%d images, hasCover=%v", albumName, post.Total(), post.HasCover)
-	sent, remaining := b.sendFullAlbumPage(ctx, threadID, post.Album, post.Cover, post.HasCover, post.Images, 0)
-
-	if _, err = s.ChannelMessageEdit(channelID, initMsg.ID, fullAlbumSummary(albumName, threadID, sent, remaining)); err != nil {
-		b.l.Error(fmt.Errorf("msgFullAlbum summary: %w", err))
-	}
-	b.vlog("!full_album completed in channel %s: album=%q total=%d", channelID, albumName, post.Total())
+	return r.channelID, msg.ID, nil
 }

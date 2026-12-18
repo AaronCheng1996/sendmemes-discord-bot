@@ -7,20 +7,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/bwmarrin/discordgo"
-
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
+	"github.com/bwmarrin/discordgo"
 )
-
-// embedColorByMode gives each send mode a distinct accent color so scanning a
-// busy channel makes it obvious what kind of post this is at a glance.
-var embedColorByMode = map[entity.AlbumSendMode]int{
-	entity.AlbumSendModeRandom: 0x5390ff,
-	entity.AlbumSendModeOrder:  0x9b59b6,
-	entity.AlbumSendModeSingle: 0x2ecc71,
-	entity.AlbumSendModeVideo:  0xe67e22,
-	entity.AlbumSendModeCustom: 0x1abc9c,
-}
 
 const embedColorDefault = 0x5390ff
 
@@ -39,8 +28,8 @@ const autoReactEmoji = "👍"
 // embedColor returns the accent color for mode, falling back to a neutral
 // default for unrecognized/empty modes (e.g. a sync-event embed with no album).
 func embedColor(mode entity.AlbumSendMode) int {
-	if c, ok := embedColorByMode[mode]; ok {
-		return c
+	if spec, ok := entity.LookupSendMode(mode); ok && spec.Color != 0 {
+		return spec.Color
 	}
 	return embedColorDefault
 }

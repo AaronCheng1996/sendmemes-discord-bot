@@ -68,19 +68,20 @@ var ErrInvalidTriggerType = errors.New("invalid trigger type")
 // ParseTriggerType validates a trigger-type string.
 func ParseTriggerType(s string) (string, error) {
 	t := strings.TrimSpace(s)
-	switch t {
-	case TriggerNewAlbum, TriggerNewFiles, TriggerScheduled, TriggerDigest, TriggerCatalog:
-		return t, nil
-	default:
-		return "", fmt.Errorf("%w: %q (want new_album, new_files, scheduled, digest, or catalog)", ErrInvalidTriggerType, s)
+	if _, ok := LookupTrigger(t); !ok {
+		return "", fmt.Errorf("%w: %q (want one of %s)", ErrInvalidTriggerType, s, strings.Join(triggerNames(), ", "))
 	}
+
+	return t, nil
 }
 
 // TriggerFiresOnSchedule reports whether rules of this trigger type run off
 // their send_interval rather than off a sync event. Those are the rules that
 // need a valid interval and get a computed next run.
 func TriggerFiresOnSchedule(trigger string) bool {
-	return trigger == TriggerScheduled || trigger == TriggerDigest
+	spec, ok := LookupTrigger(trigger)
+
+	return ok && spec.FiresOnSchedule
 }
 
 // TriggerUsesSendMode reports whether rules of this trigger type post albums in
@@ -88,7 +89,9 @@ func TriggerFiresOnSchedule(trigger string) bool {
 // post's first message. A digest posts a recap and the event rules post the
 // files a sync found, so a mode kept on them would read as if it did something.
 func TriggerUsesSendMode(trigger string) bool {
-	return trigger == TriggerScheduled || trigger == TriggerCatalog
+	spec, ok := LookupTrigger(trigger)
+
+	return ok && spec.UsesSendMode
 }
 
 // SyncEventTriggerType maps a sync event type to the delivery-rule trigger that
@@ -96,14 +99,13 @@ func TriggerUsesSendMode(trigger string) bool {
 // trigger at all (empty string): they exist for the activity log, and posting an
 // album's files to Discord because they just disappeared would be absurd.
 func SyncEventTriggerType(eventType string) string {
-	switch eventType {
-	case SyncEventAlbumCreated:
-		return TriggerNewAlbum
-	case SyncEventFilesAdded:
-		return TriggerNewFiles
-	default:
-		return ""
+	for _, t := range triggers() {
+		if t.SyncEvent != "" && t.SyncEvent == eventType {
+			return t.Type
+		}
 	}
+
+	return ""
 }
 
 // Style exposes the rule's presentation overrides as a message-style layer,

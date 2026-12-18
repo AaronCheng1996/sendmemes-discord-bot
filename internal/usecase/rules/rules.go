@@ -133,9 +133,9 @@ func normalize(rule *entity.DeliveryRule) error {
 		mode = ""
 	}
 
-	// A catalog posts every album in its scope, and Video would leave each
-	// album without a clip with nothing to post.
-	if trigger == entity.TriggerCatalog && mode == entity.AlbumSendModeVideo {
+	// A catalog posts every album in its scope, and a mode that needs a video
+	// would leave each album without a clip with nothing to post.
+	if spec, ok := entity.LookupSendMode(mode); ok && spec.NeedsVideo && trigger == entity.TriggerCatalog {
 		return errCatalogVideo
 	}
 

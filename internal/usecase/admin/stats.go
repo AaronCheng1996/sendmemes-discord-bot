@@ -25,10 +25,14 @@ const (
 // statsSendModes are the modes the report always lists, zero or not, so a
 // chart keeps a stable set of bars.
 func statsSendModes() []entity.AlbumSendMode {
-	return []entity.AlbumSendMode{
-		entity.AlbumSendModeRandom, entity.AlbumSendModeOrder, entity.AlbumSendModeSingle,
-		entity.AlbumSendModeVideo, entity.AlbumSendModeCustom,
+	specs := entity.SendModes()
+
+	out := make([]entity.AlbumSendMode, len(specs))
+	for i, s := range specs {
+		out[i] = s.Mode
 	}
+
+	return out
 }
 
 // clampStatsDays maps a requested window onto 1..maxStatsDays, treating
