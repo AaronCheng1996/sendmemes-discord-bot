@@ -157,7 +157,8 @@ type (
 		// are, by definition, no longer live.
 		ListByAlbumAndNames(ctx context.Context, albumID int, names []string) ([]entity.Image, error)
 		// FindCoverByAlbum returns the image in albumID whose filename matches
-		// the cover convention (cover.* or _cover.*), case-insensitive.
+		// the cover convention (ALBUM_COVER_NAMES, by default cover.* or
+		// _cover.*), case-insensitive.
 		FindCoverByAlbum(ctx context.Context, albumID int) (entity.Image, bool, error)
 		// SetPublicLink persists the permanent pCloud public share link for image id.
 		SetPublicLink(ctx context.Context, id int, link string) error
@@ -199,6 +200,17 @@ type (
 		// no post for: not missing, holding at least one live file, oldest
 		// first.
 		ListUnposted(ctx context.Context, channelID string, filter entity.AlbumPathFilter) ([]entity.Album, error)
+	}
+
+	// RatedMessagesRepo remembers which album a scheduled post shows, so a
+	// reaction on the post can rate it.
+	RatedMessagesRepo interface {
+		// Track records that messageID shows albumID. Tracking a message
+		// twice keeps the first album.
+		Track(ctx context.Context, messageID string, albumID int) error
+		// AlbumFor returns the album messageID shows; found is false for a
+		// message that was never tracked.
+		AlbumFor(ctx context.Context, messageID string) (albumID int, found bool, err error)
 	}
 
 	// AppSettingsRepo persists global runtime settings (single row).

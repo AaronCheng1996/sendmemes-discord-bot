@@ -1,12 +1,26 @@
-package discord
+package mediasource
 
 import (
 	"testing"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/config"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 )
 
-func TestSyncSourceConfigured(t *testing.T) {
+// Every kind stamps its name on the images it syncs, and only names in
+// entity.ManagedMediaSources are resolved through a source afterwards. A kind
+// missing from that list would sync images nothing could ever open.
+func TestKindsAreManaged(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range Names() {
+		if !entity.IsManagedMediaSource(name) {
+			t.Errorf("source %q is not in entity.ManagedMediaSources", name)
+		}
+	}
+}
+
+func TestSelectedReady(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -15,6 +29,7 @@ func TestSyncSourceConfigured(t *testing.T) {
 		token    string
 		username string
 		want     bool
+		wantErr  bool
 	}{
 		{name: "pcloud with a token", source: "pcloud", token: "t", want: true},
 		{name: "pcloud with a username", source: "pcloud", username: "u", want: true},
@@ -24,7 +39,7 @@ func TestSyncSourceConfigured(t *testing.T) {
 		// The local source has no account at all, so it must sync without one.
 		{name: "local without credentials", source: "local", want: true},
 		{name: "local, spelled loosely", source: " Local ", want: true},
-		{name: "unknown source", source: "s3", token: "t", want: false},
+		{name: "unknown source", source: "s3", token: "t", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -35,8 +50,19 @@ func TestSyncSourceConfigured(t *testing.T) {
 			cfg.PCloud.AccessToken = tt.token
 			cfg.PCloud.Username = tt.username
 
-			if got := syncSourceConfigured(cfg); got != tt.want {
-				t.Errorf("syncSourceConfigured(source=%q token=%q username=%q) = %v, want %v",
+			k, err := Selected(cfg)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("Selected(%q) = %q, want an error", tt.source, k.Name)
+				}
+
+				return
+			}
+			if err != nil {
+				t.Fatalf("Selected(%q): %v", tt.source, err)
+			}
+			if got := k.Ready(cfg); got != tt.want {
+				t.Errorf("Ready(source=%q token=%q username=%q) = %v, want %v",
 					tt.source, tt.token, tt.username, got, tt.want)
 			}
 		})

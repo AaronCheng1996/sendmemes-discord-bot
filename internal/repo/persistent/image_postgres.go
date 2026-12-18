@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
@@ -16,11 +17,31 @@ import (
 // ImagesRepo -.
 type ImagesRepo struct {
 	*postgres.Postgres
+	coverPattern string // see coverPattern
 }
 
-// NewImagesRepo -.
-func NewImagesRepo(pg *postgres.Postgres) *ImagesRepo {
-	return &ImagesRepo{Postgres: pg}
+// NewImagesRepo -. coverNames are the file names, without extension, that mark
+// an album's cover image; none means the default, cover and _cover.
+func NewImagesRepo(pg *postgres.Postgres, coverNames ...string) *ImagesRepo {
+	return &ImagesRepo{Postgres: pg, coverPattern: coverPattern(coverNames)}
+}
+
+// coverPattern builds the PostgreSQL regular expression a cover's file name
+// matches, case-insensitively, from the names that mark one: "cover" and
+// "_cover" give ^(cover|_cover)\. Each name is quoted, so a name is never read
+// as a pattern of its own.
+func coverPattern(names []string) string {
+	var alts []string
+	for _, n := range names {
+		if n = strings.TrimSpace(n); n != "" {
+			alts = append(alts, regexp.QuoteMeta(n))
+		}
+	}
+	if len(alts) == 0 {
+		alts = []string{"cover", "_cover"}
+	}
+
+	return `^(` + strings.Join(alts, "|") + `)\.`
 }
 
 // imageSelectBuilder is the default projection: live rows only. Every send and
@@ -396,10 +417,10 @@ func (r *ImagesRepo) ListByAlbumAndNames(ctx context.Context, albumID int, names
 }
 
 // FindCoverByAlbum returns the image in albumID whose filename matches the cover
-// convention: cover.* or _cover.* (case-insensitive).
+// convention (ALBUM_COVER_NAMES; by default cover.* or _cover.*, any case).
 func (r *ImagesRepo) FindCoverByAlbum(ctx context.Context, albumID int) (entity.Image, bool, error) {
 	sql, args, err := imageSelectBuilder(r).
-		Where("i.album_id = ? AND i.kind = 'image' AND i.url ~* ?", albumID, `^_?cover\.`).
+		Where("i.album_id = ? AND i.kind = 'image' AND i.url ~* ?", albumID, r.coverPattern).
 		Limit(1).ToSql()
 	if err != nil {
 		return entity.Image{}, false, fmt.Errorf("ImagesRepo - FindCoverByAlbum - r.Builder: %w", err)

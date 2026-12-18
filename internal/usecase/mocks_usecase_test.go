@@ -11,6 +11,7 @@ package usecase_test
 
 import (
 	context "context"
+	json "encoding/json"
 	reflect "reflect"
 	time "time"
 
@@ -657,6 +658,60 @@ func (mr *MockCatalogMockRecorder) Unposted(ctx, channelID, filter any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Unposted", reflect.TypeOf((*MockCatalog)(nil).Unposted), ctx, channelID, filter)
 }
 
+// MockRatings is a mock of Ratings interface.
+type MockRatings struct {
+	ctrl     *gomock.Controller
+	recorder *MockRatingsMockRecorder
+	isgomock struct{}
+}
+
+// MockRatingsMockRecorder is the mock recorder for MockRatings.
+type MockRatingsMockRecorder struct {
+	mock *MockRatings
+}
+
+// NewMockRatings creates a new mock instance.
+func NewMockRatings(ctrl *gomock.Controller) *MockRatings {
+	mock := &MockRatings{ctrl: ctrl}
+	mock.recorder = &MockRatingsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRatings) EXPECT() *MockRatingsMockRecorder {
+	return m.recorder
+}
+
+// React mocks base method.
+func (m *MockRatings) React(ctx context.Context, r entity.Reaction) (int, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "React", ctx, r)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// React indicates an expected call of React.
+func (mr *MockRatingsMockRecorder) React(ctx, r any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "React", reflect.TypeOf((*MockRatings)(nil).React), ctx, r)
+}
+
+// Track mocks base method.
+func (m *MockRatings) Track(ctx context.Context, messageID string, albumID int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Track", ctx, messageID, albumID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Track indicates an expected call of Track.
+func (mr *MockRatingsMockRecorder) Track(ctx, messageID, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Track", reflect.TypeOf((*MockRatings)(nil).Track), ctx, messageID, albumID)
+}
+
 // MockDigests is a mock of Digests interface.
 type MockDigests struct {
 	ctrl     *gomock.Controller
@@ -977,6 +1032,21 @@ func (m *MockAppSettings) SetMessageDefaults(ctx context.Context, style entity.M
 func (mr *MockAppSettingsMockRecorder) SetMessageDefaults(ctx, style any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMessageDefaults", reflect.TypeOf((*MockAppSettings)(nil).SetMessageDefaults), ctx, style)
+}
+
+// SetOptions mocks base method.
+func (m *MockAppSettings) SetOptions(ctx context.Context, patch json.RawMessage) (entity.AppOptions, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetOptions", ctx, patch)
+	ret0, _ := ret[0].(entity.AppOptions)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetOptions indicates an expected call of SetOptions.
+func (mr *MockAppSettingsMockRecorder) SetOptions(ctx, patch any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetOptions", reflect.TypeOf((*MockAppSettings)(nil).SetOptions), ctx, patch)
 }
 
 // SetSyncInterval mocks base method.
@@ -1750,6 +1820,21 @@ func (mr *MockAdminMockRecorder) GetImage(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetImage", reflect.TypeOf((*MockAdmin)(nil).GetImage), ctx, id)
 }
 
+// GetOptions mocks base method.
+func (m *MockAdmin) GetOptions(ctx context.Context) (entity.AppOptions, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetOptions", ctx)
+	ret0, _ := ret[0].(entity.AppOptions)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetOptions indicates an expected call of GetOptions.
+func (mr *MockAdminMockRecorder) GetOptions(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOptions", reflect.TypeOf((*MockAdmin)(nil).GetOptions), ctx)
+}
+
 // GetOverview mocks base method.
 func (m *MockAdmin) GetOverview(ctx context.Context, tz string) (entity.Overview, error) {
 	m.ctrl.T.Helper()
@@ -2185,6 +2270,21 @@ func (m *MockAdmin) UpdateMessageDefaults(ctx context.Context, style entity.Mess
 func (mr *MockAdminMockRecorder) UpdateMessageDefaults(ctx, style, actor any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateMessageDefaults", reflect.TypeOf((*MockAdmin)(nil).UpdateMessageDefaults), ctx, style, actor)
+}
+
+// UpdateOptions mocks base method.
+func (m *MockAdmin) UpdateOptions(ctx context.Context, patch json.RawMessage, actor string) (entity.AppOptions, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateOptions", ctx, patch, actor)
+	ret0, _ := ret[0].(entity.AppOptions)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateOptions indicates an expected call of UpdateOptions.
+func (mr *MockAdminMockRecorder) UpdateOptions(ctx, patch, actor any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateOptions", reflect.TypeOf((*MockAdmin)(nil).UpdateOptions), ctx, patch, actor)
 }
 
 // UpdateRule mocks base method.

@@ -13,10 +13,8 @@ import (
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/controller/discord"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/controller/restapi"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
-	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
-	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/localfs"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/mediasource"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/persistent"
-	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/webapi"
 	adminuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/admin"
 	alertsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/alerts"
 	appsettingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/appsettings"
@@ -25,6 +23,7 @@ import (
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/images"
 	imagetextuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/imagetext"
 	jobsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/jobs"
+	ratingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/ratings"
 	rulesuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/rules"
 	syncuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/sync"
 	taskrunsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/taskruns"
@@ -46,7 +45,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	defer pg.Close()
 
 	// Repos: images & albums
-	imagesRepo := persistent.NewImagesRepo(pg)
+	imagesRepo := persistent.NewImagesRepo(pg, cfg.Media.CoverNames...)
 	albumsRepo := persistent.NewAlbumsRepo(pg)
 	deliveryRulesRepo := persistent.NewDeliveryRulesRepo(pg)
 	appSettingsRepo := persistent.NewAppSettingsRepo(pg)
@@ -58,6 +57,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	statsRepo := persistent.NewStatsRepo(pg)
 	imageTextsRepo := persistent.NewImageTextsRepo(pg)
 	catalogPostsRepo := persistent.NewCatalogPostsRepo(pg)
+	ratedMessagesRepo := persistent.NewRatedMessagesRepo(pg)
 
 	// Operator alerts come first: the media source and the run log both
 	// report to them. The bot is attached as their poster once it exists.
@@ -66,10 +66,17 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 
 	defer alertsUseCase.Close()
 
-	// MediaSource (pCloud or local filesystem) + sync use case
-	mediaSource, mediaSourceName, err := buildMediaSource(cfg)
+	// MediaSource (whichever kind MEDIA_SOURCE selects) + sync use case
+	sourceKind, err := mediasource.Selected(cfg)
 	if err != nil {
-		l.Fatal(fmt.Errorf("app - Run - buildMediaSource: %w", err))
+		l.Fatal(fmt.Errorf("app - Run - %w", err))
+	}
+
+	mediaSourceName := sourceKind.Name
+
+	mediaSource, err := sourceKind.Build(context.Background(), cfg)
+	if err != nil {
+		l.Fatal(fmt.Errorf("app - Run - build %s media source: %w", mediaSourceName, err))
 	}
 
 	mediaSource = alertsuc.WatchSource(mediaSource, mediaSourceName, alertsUseCase)
@@ -86,6 +93,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	taskRunsUseCase := taskrunsuc.New(taskRunsRepo, taskrunsuc.WithObserver(alertsUseCase))
 	digestUseCase := digestuc.New(digestRepo)
 	catalogUseCase := cataloguc.New(catalogPostsRepo)
+	ratingsUseCase := ratingsuc.New(ratedMessagesRepo, catalogPostsRepo, albumsRepo, appSettingsUseCase)
 
 	// Seed env-derived defaults once (no-op when rows already exist).
 	seedCtx := context.Background()
@@ -97,7 +105,18 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	}
 
 	// Discord Bot
-	discordBot, err := discord.NewBot(cfg, l, imagesUseCase, syncUseCase, rulesUseCase, appSettingsUseCase, taskRunsUseCase, digestUseCase, alertsUseCase, catalogUseCase)
+	discordBot, err := discord.NewBot(cfg, l, &discord.Deps{
+		Images:      imagesUseCase,
+		Sync:        syncUseCase,
+		Rules:       rulesUseCase,
+		AppSettings: appSettingsUseCase,
+		Runs:        taskRunsUseCase,
+		Digests:     digestUseCase,
+		Alerts:      alertsUseCase,
+		Catalog:     catalogUseCase,
+		Ratings:     ratingsUseCase,
+		SyncReady:   sourceKind.Ready(cfg),
+	})
 	if err != nil {
 		l.Fatal(fmt.Errorf("app - Run - discord.NewBot: %w", err))
 	}
@@ -137,33 +156,6 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	}
 	if err = httpServer.Shutdown(); err != nil {
 		l.Error(fmt.Errorf("app - Run - httpServer.Shutdown: %w", err))
-	}
-}
-
-// buildMediaSource wires the MediaSource selected by MEDIA_SOURCE ("pcloud",
-// the default, or "local") and returns it alongside its entity.MediaSource*
-// label, which the sync use case stamps on synced images and uses to scope
-// pruning to rows it owns.
-func buildMediaSource(cfg *config.Config) (repo.MediaSource, string, error) {
-	switch strings.ToLower(strings.TrimSpace(cfg.Media.Source)) {
-	case "", entity.MediaSourcePCloud:
-		pcloudClient := webapi.NewPCloudClient(
-			cfg.PCloud.AccessToken,
-			cfg.PCloud.TokenType,
-			cfg.PCloud.Username,
-			cfg.PCloud.Password,
-			cfg.PCloud.APIEndpoint,
-			cfg.PCloud.RootFolderIDs,
-		)
-		// Authenticate once at startup (no-op if access token already set).
-		if err := pcloudClient.Login(context.Background()); err != nil {
-			return nil, "", fmt.Errorf("pcloudClient.Login: %w", err)
-		}
-		return pcloudClient, entity.MediaSourcePCloud, nil
-	case entity.MediaSourceLocal:
-		return localfs.New(cfg.Media.LocalRoot, cfg.HTTP.PublicURL), entity.MediaSourceLocal, nil
-	default:
-		return nil, "", fmt.Errorf("invalid MEDIA_SOURCE: %s", cfg.Media.Source)
 	}
 }
 

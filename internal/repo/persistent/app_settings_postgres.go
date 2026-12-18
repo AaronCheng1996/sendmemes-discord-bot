@@ -25,7 +25,8 @@ func NewAppSettingsRepo(pg *postgres.Postgres) *AppSettingsRepo {
 func (r *AppSettingsRepo) Get(ctx context.Context) (entity.AppSettings, bool, error) {
 	sql, args, err := r.Builder.
 		Select("COALESCE(sync_interval, '')", "COALESCE(message_style::text, '{}')",
-			"COALESCE(ingest_api_key, '')", "alerts_enabled", "COALESCE(alert_channel_id, '')", "updated_at").
+			"COALESCE(ingest_api_key, '')", "alerts_enabled", "COALESCE(alert_channel_id, '')",
+			"options::text", "updated_at").
 		From("app_settings").
 		Where("id = ?", true).
 		Limit(1).
@@ -35,12 +36,13 @@ func (r *AppSettingsRepo) Get(ctx context.Context) (entity.AppSettings, bool, er
 	}
 
 	var (
-		s         entity.AppSettings
-		styleJSON string
+		s           entity.AppSettings
+		styleJSON   string
+		optionsJSON string
 	)
 
 	if err = r.Pool.QueryRow(ctx, sql, args...).Scan(&s.SyncInterval, &styleJSON, &s.IngestAPIKey,
-		&s.AlertsEnabled, &s.AlertChannelID, &s.UpdatedAt); err != nil {
+		&s.AlertsEnabled, &s.AlertChannelID, &optionsJSON, &s.UpdatedAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return entity.AppSettings{}, false, nil
 		}
@@ -51,6 +53,9 @@ func (r *AppSettingsRepo) Get(ctx context.Context) (entity.AppSettings, bool, er
 		return entity.AppSettings{}, false, fmt.Errorf("AppSettingsRepo - Get - message_style: %w", perr)
 	}
 	s.MessageStyle = style
+	if s.Options, perr = entity.ParseAppOptions(optionsJSON); perr != nil {
+		return entity.AppSettings{}, false, fmt.Errorf("AppSettingsRepo - Get - options: %w", perr)
+	}
 	return s, true, nil
 }
 
@@ -58,26 +63,28 @@ func (r *AppSettingsRepo) Get(ctx context.Context) (entity.AppSettings, bool, er
 func (r *AppSettingsRepo) Upsert(ctx context.Context, s entity.AppSettings) (entity.AppSettings, error) {
 	sql, args, err := r.Builder.
 		Insert("app_settings").
-		Columns("id", "sync_interval", "message_style", "ingest_api_key", "alerts_enabled", "alert_channel_id").
+		Columns("id", "sync_interval", "message_style", "ingest_api_key", "alerts_enabled", "alert_channel_id", "options").
 		Values(true, s.SyncInterval, sq.Expr("?::jsonb", s.MessageStyle.JSON()), nullableString(s.IngestAPIKey),
-			s.AlertsEnabled, nullableString(s.AlertChannelID)).
+			s.AlertsEnabled, nullableString(s.AlertChannelID), sq.Expr("?::jsonb", s.Options.JSON())).
 		Suffix("ON CONFLICT (id) DO UPDATE SET sync_interval = EXCLUDED.sync_interval, " +
 			"message_style = EXCLUDED.message_style, ingest_api_key = EXCLUDED.ingest_api_key, " +
-			"alerts_enabled = EXCLUDED.alerts_enabled, alert_channel_id = EXCLUDED.alert_channel_id, updated_at = NOW() " +
+			"alerts_enabled = EXCLUDED.alerts_enabled, alert_channel_id = EXCLUDED.alert_channel_id, " +
+			"options = EXCLUDED.options, updated_at = NOW() " +
 			"RETURNING COALESCE(sync_interval, ''), COALESCE(message_style::text, '{}'), COALESCE(ingest_api_key, ''), " +
-			"alerts_enabled, COALESCE(alert_channel_id, ''), updated_at").
+			"alerts_enabled, COALESCE(alert_channel_id, ''), options::text, updated_at").
 		ToSql()
 	if err != nil {
 		return entity.AppSettings{}, fmt.Errorf("AppSettingsRepo - Upsert - r.Builder: %w", err)
 	}
 
 	var (
-		out      entity.AppSettings
-		outStyle string
+		out        entity.AppSettings
+		outStyle   string
+		outOptions string
 	)
 
 	if err = r.Pool.QueryRow(ctx, sql, args...).Scan(&out.SyncInterval, &outStyle, &out.IngestAPIKey,
-		&out.AlertsEnabled, &out.AlertChannelID, &out.UpdatedAt); err != nil {
+		&out.AlertsEnabled, &out.AlertChannelID, &outOptions, &out.UpdatedAt); err != nil {
 		return entity.AppSettings{}, fmt.Errorf("AppSettingsRepo - Upsert - QueryRow: %w", err)
 	}
 	style, perr := entity.ParseMessageStyle(outStyle)
@@ -85,5 +92,8 @@ func (r *AppSettingsRepo) Upsert(ctx context.Context, s entity.AppSettings) (ent
 		return entity.AppSettings{}, fmt.Errorf("AppSettingsRepo - Upsert - message_style: %w", perr)
 	}
 	out.MessageStyle = style
+	if out.Options, perr = entity.ParseAppOptions(outOptions); perr != nil {
+		return entity.AppSettings{}, fmt.Errorf("AppSettingsRepo - Upsert - options: %w", perr)
+	}
 	return out, nil
 }

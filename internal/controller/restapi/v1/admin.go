@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -461,6 +462,29 @@ func (r *V1) getSyncSettings(ctx *fiber.Ctx) error {
 	if err != nil {
 		r.l.Error(err, "restapi - v1 - getSyncSettings")
 		return errorResponse(ctx, http.StatusInternalServerError, "failed to get sync settings")
+	}
+	return ctx.Status(http.StatusOK).JSON(out)
+}
+
+func (r *V1) getOptions(ctx *fiber.Ctx) error {
+	out, err := r.a.GetOptions(ctx.UserContext())
+	if err != nil {
+		r.l.Error(err, "restapi - v1 - getOptions")
+		return errorResponse(ctx, http.StatusInternalServerError, "failed to get options")
+	}
+	return ctx.Status(http.StatusOK).JSON(out)
+}
+
+// patchOptions merges the fields in the body into the stored options; fields
+// it leaves out keep their value.
+func (r *V1) patchOptions(ctx *fiber.Ctx) error {
+	out, err := r.a.UpdateOptions(ctx.UserContext(), json.RawMessage(ctx.Body()), actorFromCtx(ctx))
+	if errors.Is(err, entity.ErrInvalidAppOptions) {
+		return errorResponse(ctx, http.StatusBadRequest, err.Error())
+	}
+	if err != nil {
+		r.l.Error(err, "restapi - v1 - patchOptions")
+		return errorResponse(ctx, http.StatusInternalServerError, "failed to update options")
 	}
 	return ctx.Status(http.StatusOK).JSON(out)
 }

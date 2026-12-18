@@ -3,6 +3,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
@@ -133,6 +134,17 @@ type (
 		Unposted(ctx context.Context, channelID string, filter entity.AlbumPathFilter) ([]entity.Album, error)
 	}
 
+	// Ratings turns reactions on the bot's posts into album ratings.
+	Ratings interface {
+		// Track records that messageID shows albumID, so a reaction on it
+		// rates that album.
+		Track(ctx context.Context, messageID string, albumID int) error
+		// React rates the album r's message shows, when it shows one and r's
+		// emoji counts (AppOptions.RatingEmojis). albumID is 0 when the
+		// message shows no album.
+		React(ctx context.Context, r entity.Reaction) (albumID int, counted bool, err error)
+	}
+
 	// Digests builds the recap a digest rule posts.
 	Digests interface {
 		// Summarize reports what rule's scope gained in the period ending now.
@@ -199,6 +211,9 @@ type (
 		// HasIngestAPIKey reports whether any key is in force. This, not the key,
 		// is what the dashboard is told.
 		HasIngestAPIKey(ctx context.Context) (bool, error)
+		// SetOptions applies a JSON merge of AppOptions fields to the stored
+		// options. A key that is not an option is entity.ErrInvalidAppOptions.
+		SetOptions(ctx context.Context, patch json.RawMessage) (entity.AppOptions, error)
 	}
 
 	// Jobs runs long-running deliveries in the background and exposes their state.
@@ -339,6 +354,10 @@ type (
 		// Sync settings + manual trigger.
 		GetSyncSettings(ctx context.Context) (entity.AppSettings, error)
 		UpdateSyncSettings(ctx context.Context, interval, actor string) (entity.AppSettings, error)
+		// GetOptions returns the runtime options (entity.AppOptions).
+		GetOptions(ctx context.Context) (entity.AppOptions, error)
+		// UpdateOptions applies a JSON merge of option fields and audits it.
+		UpdateOptions(ctx context.Context, patch json.RawMessage, actor string) (entity.AppOptions, error)
 		// UpdateMessageDefaults sets the app-wide message presentation defaults.
 		UpdateMessageDefaults(ctx context.Context, style entity.MessageStyle, actor string) (entity.AppSettings, error)
 		// TriggerSyncNow queues a pCloud sync as a background job and returns it.

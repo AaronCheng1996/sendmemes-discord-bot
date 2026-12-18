@@ -3,6 +3,7 @@ package appsettings
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -157,6 +158,28 @@ func (uc *UseCase) Get(ctx context.Context) (entity.AppSettings, error) {
 		s.SyncInterval = uc.defaultInterval
 	}
 	return s, nil
+}
+
+// SetOptions applies a JSON merge of AppOptions fields to the stored options.
+func (uc *UseCase) SetOptions(ctx context.Context, patch json.RawMessage) (entity.AppOptions, error) {
+	current, err := uc.Get(ctx)
+	if err != nil {
+		return entity.AppOptions{}, err
+	}
+
+	next, err := current.Options.ApplyPatch(patch)
+	if err != nil {
+		return entity.AppOptions{}, err
+	}
+
+	current.Options = next
+
+	out, err := uc.repo.Upsert(ctx, current)
+	if err != nil {
+		return entity.AppOptions{}, fmt.Errorf("AppSettingsUseCase - SetOptions - repo.Upsert: %w", err)
+	}
+
+	return out.Options, nil
 }
 
 // SetMessageDefaults stores the app-wide message presentation defaults — the

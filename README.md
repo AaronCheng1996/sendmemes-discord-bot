@@ -144,10 +144,13 @@ other options.
   only a video too large to upload falls back to a permanent pCloud public link.
   The first-ever import is suppressed to avoid flooding, and every discovery is
   also stored for the Activity page.
-- **Reaction feedback** — any reaction other than the bot's own on a scheduled
-  message increments the album's `positive_rating` (in-memory map of the latest
-  200 message → album mappings). The bot auto-adds a 👍 to its own posts so the
-  mechanic is discoverable; `/album_stats` lists the top 10 albums by rating.
+- **Reaction feedback** — a reaction other than the bot's own on a scheduled
+  message increments the album's `positive_rating`. Which album each scheduled
+  post shows is stored (`rated_messages`), so reactions keep counting after a
+  restart. By default any reaction counts; the `rating_emojis` option narrows it
+  to a list (a unicode emoji, a custom emoji's name, or its `name:id`). The bot
+  auto-adds a 👍 to its own posts so the mechanic is discoverable;
+  `/album_stats` lists the top 10 albums by rating.
 - **Media sync** — periodically walks the configured media source (pCloud or
   a local directory, see below) and reconciles albums, images, and videos
   (file sizes included). The cadence is runtime-configurable
@@ -556,8 +559,8 @@ and named in the run log.
 **Posts belong to the forum, not the rule** (`catalog_posts`, keyed by forum
 and album): two rules aimed at one forum share their posts, and pointing a rule
 at another forum starts that forum's catalog from scratch. A reaction on a
-post's first message raises the album's rating, for as long as the post exists
-(scheduled posts count reactions only on the latest 200, in memory).
+post's first message raises the album's rating, for as long as the post exists,
+under the same `rating_emojis` option as scheduled posts.
 
 **Permissions** in the forum: View Channel, Send Messages (opening a post),
 Attach Files, Embed Links for embed styles, Send Messages in Threads (new files
@@ -636,6 +639,10 @@ its own post, with no catalog bookkeeping.
   `200` with `valid: false`, since the rule editor asks on every keystroke
 - Sync settings read/update (`/sync-settings`) and manual sync
   (`/sync/trigger-now`)
+- Runtime options (`GET /options`, `PATCH /options`) — settings kept as one JSON
+  document in `app_settings.options`. A `PATCH` replaces only the keys it
+  sends; an unknown key is a `400`, so a typo is reported rather than dropped.
+  Today: `rating_emojis` (list, empty = any reaction rates an album)
 - Manual scheduled send (`/schedule/trigger-now`) and per-album test send
   (`/albums/:id/send-test`) — both take an optional `channel_id`, falling back
   to the first enabled scheduled rule, and both run as background jobs
@@ -743,6 +750,7 @@ Highlights:
 | `FULL_ALBUM_PAGE_THRESHOLD`, `FULL_ALBUM_PAGE_SIZE` | Albums over the threshold post one page at a time behind a button (defaults `200` / `100`; threshold `0` disables paging) |
 | `MEDIA_SOURCE` | `pcloud` (default) or `local` — see [Media sources](#media-sources) |
 | `MEDIA_LOCAL_ROOT` | Directory walked/served when `MEDIA_SOURCE=local` (default `/media`) |
+| `ALBUM_COVER_NAMES` | Comma-separated file names, without extension, that mark an album's cover image, any case (default `cover,_cover`) |
 | `PCLOUD_ACCESS_TOKEN` *or* `PCLOUD_USERNAME` + `PCLOUD_PASSWORD` | pCloud authentication (only when `MEDIA_SOURCE=pcloud`). `PCLOUD_TOKEN_TYPE=session` (default, sent as `auth=`) or `oauth` (sent as `access_token=`); pCloud's API does not support 2FA |
 | `CLOUD_MAIN_FOLDER_ID` | Comma-separated pCloud folder IDs holding album subfolders |
 | `PCLOUD_API_ENDPOINT` | `https://api.pcloud.com` (US) or `https://eapi.pcloud.com` (EU) |

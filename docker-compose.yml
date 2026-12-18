@@ -46,6 +46,7 @@ x-backend-app-environment: &x-backend-app-environment
   # volumes for how to mount a folder when using "local".
   MEDIA_SOURCE: "${MEDIA_SOURCE:-pcloud}"
   MEDIA_LOCAL_ROOT: "${MEDIA_LOCAL_ROOT:-/media}"
+  ALBUM_COVER_NAMES: "${ALBUM_COVER_NAMES:-cover,_cover}"
   # pCloud
   PCLOUD_ACCESS_TOKEN: "${PCLOUD_ACCESS_TOKEN}"
   PCLOUD_TOKEN_TYPE: "${PCLOUD_TOKEN_TYPE:-session}"

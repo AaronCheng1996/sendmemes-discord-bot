@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -148,6 +149,9 @@ type (
 		// LocalRoot is the directory walked and served when Source is "local"
 		// (e.g. a mounted ./media:/media volume).
 		LocalRoot string `env:"MEDIA_LOCAL_ROOT" envDefault:"/media"`
+		// CoverNames are the file names, without extension, that mark an
+		// album's cover image. Matched case-insensitively.
+		CoverNames []string `env:"ALBUM_COVER_NAMES" envDefault:"cover,_cover" envSeparator:","`
 	}
 
 	// Metrics -.
@@ -183,4 +187,14 @@ func buildPGURL(pg *PG) string {
 		RawQuery: "sslmode=" + url.QueryEscape(pg.SSLMode),
 	}
 	return u.String()
+}
+
+// SourceName is Media.Source as every consumer reads it: trimmed, lower case,
+// and "pcloud" when unset.
+func (m Media) SourceName() string {
+	if s := strings.ToLower(strings.TrimSpace(m.Source)); s != "" {
+		return s
+	}
+
+	return "pcloud"
 }

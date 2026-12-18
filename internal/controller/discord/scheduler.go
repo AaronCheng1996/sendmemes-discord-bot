@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AaronCheng1996/sendmemes-discord-bot/config"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/schedulespec"
 )
@@ -20,8 +19,8 @@ const scheduleReconcileInterval = 30 * time.Second
 // ---------------------------------------------------------------------------
 
 func (b *Bot) runSyncScheduler() {
-	if !syncSourceConfigured(b.cfg) {
-		b.l.Info("pCloud sync disabled (no credentials configured)")
+	if !b.syncReady {
+		b.l.Info("scheduled sync disabled: the %s media source is not configured", b.cfg.Media.SourceName())
 		return
 	}
 	b.doSync()
@@ -43,22 +42,6 @@ func (b *Bot) runSyncScheduler() {
 			timer.Stop()
 			return
 		}
-	}
-}
-
-// syncSourceConfigured reports whether the media source has what it needs to
-// sync on a schedule. Only pCloud needs credentials. A local directory needs
-// none, so MEDIA_SOURCE=local must not be held to the pCloud check, which
-// predates it and used to disable the scheduled sync for every local setup.
-// The source names are matched the way buildMediaSource matches them.
-func syncSourceConfigured(cfg *config.Config) bool {
-	switch strings.ToLower(strings.TrimSpace(cfg.Media.Source)) {
-	case "", entity.MediaSourcePCloud:
-		return cfg.PCloud.AccessToken != "" || cfg.PCloud.Username != ""
-	case entity.MediaSourceLocal:
-		return true
-	default:
-		return false
 	}
 }
 
@@ -395,7 +378,7 @@ func (b *Bot) scheduledSend(ctx context.Context, sc sendContext, historySize int
 		ChannelID: channelID,
 	}
 	if msg != nil {
-		b.trackScheduledMsg(msg.ID, album.ID)
+		b.trackScheduledMsg(ctx, msg.ID, album.ID)
 		b.vlog("scheduled send: completed album=%q messageID=%s", album.Name, msg.ID)
 		result.MessageID = msg.ID
 		detail["message_id"] = msg.ID

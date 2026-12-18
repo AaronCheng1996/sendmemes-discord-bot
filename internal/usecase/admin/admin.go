@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -313,6 +314,42 @@ func (uc *UseCase) UpdateSyncSettings(ctx context.Context, interval, actor strin
 	_ = uc.RecordAudit(ctx, actor, "sync.settings_update", "app_settings", "sync_interval", map[string]any{
 		"sync_interval": out.SyncInterval,
 	})
+	return out, nil
+}
+
+// GetOptions returns the runtime options.
+func (uc *UseCase) GetOptions(ctx context.Context) (entity.AppOptions, error) {
+	s, err := uc.appSettings.Get(ctx)
+	if err != nil {
+		return entity.AppOptions{}, err
+	}
+
+	return s.Options, nil
+}
+
+// UpdateOptions applies a JSON merge of option fields and audits the keys it
+// was given along with the values it stored.
+func (uc *UseCase) UpdateOptions(ctx context.Context, patch json.RawMessage, actor string) (entity.AppOptions, error) {
+	out, err := uc.appSettings.SetOptions(ctx, patch)
+	if err != nil {
+		return entity.AppOptions{}, err
+	}
+
+	var keys map[string]json.RawMessage
+
+	changed := []string{}
+	if json.Unmarshal(patch, &keys) == nil {
+		for k := range keys {
+			changed = append(changed, k)
+		}
+	}
+
+	sort.Strings(changed)
+	_ = uc.RecordAudit(ctx, actor, "settings.options_update", "app_settings", "options", map[string]any{
+		"changed": changed,
+		"options": out,
+	})
+
 	return out, nil
 }
 

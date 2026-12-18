@@ -16,7 +16,7 @@ import (
 // deliberately NOT behind the admin key: both Discord's CDN and a browser
 // rendering the dashboard need to fetch it anonymously.
 func registerLocalMediaRoute(app *fiber.App, cfg *config.Config) {
-	if !strings.EqualFold(strings.TrimSpace(cfg.Media.Source), entity.MediaSourceLocal) {
+	if cfg.Media.SourceName() != entity.MediaSourceLocal {
 		return
 	}
 	root := filepath.Clean(cfg.Media.LocalRoot)

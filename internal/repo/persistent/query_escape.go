@@ -21,3 +21,14 @@ func escapeLikePrefix(raw string) string {
 	raw = strings.ReplaceAll(raw, `_`, `\_`)
 	return raw
 }
+
+// sqlStringList renders values as a comma-separated list of SQL string
+// literals, for an IN clause built from a fixed list in code (never from
+// input). Single quotes are doubled all the same.
+func sqlStringList(values []string) string {
+	quoted := make([]string, len(values))
+	for i, v := range values {
+		quoted[i] = "'" + strings.ReplaceAll(v, "'", "''") + "'"
+	}
+	return strings.Join(quoted, ", ")
+}

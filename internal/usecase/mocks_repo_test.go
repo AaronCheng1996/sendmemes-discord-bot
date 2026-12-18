@@ -891,6 +891,60 @@ func (mr *MockCatalogPostsRepoMockRecorder) Save(ctx, post any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockCatalogPostsRepo)(nil).Save), ctx, post)
 }
 
+// MockRatedMessagesRepo is a mock of RatedMessagesRepo interface.
+type MockRatedMessagesRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockRatedMessagesRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockRatedMessagesRepoMockRecorder is the mock recorder for MockRatedMessagesRepo.
+type MockRatedMessagesRepoMockRecorder struct {
+	mock *MockRatedMessagesRepo
+}
+
+// NewMockRatedMessagesRepo creates a new mock instance.
+func NewMockRatedMessagesRepo(ctrl *gomock.Controller) *MockRatedMessagesRepo {
+	mock := &MockRatedMessagesRepo{ctrl: ctrl}
+	mock.recorder = &MockRatedMessagesRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRatedMessagesRepo) EXPECT() *MockRatedMessagesRepoMockRecorder {
+	return m.recorder
+}
+
+// AlbumFor mocks base method.
+func (m *MockRatedMessagesRepo) AlbumFor(ctx context.Context, messageID string) (int, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AlbumFor", ctx, messageID)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// AlbumFor indicates an expected call of AlbumFor.
+func (mr *MockRatedMessagesRepoMockRecorder) AlbumFor(ctx, messageID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AlbumFor", reflect.TypeOf((*MockRatedMessagesRepo)(nil).AlbumFor), ctx, messageID)
+}
+
+// Track mocks base method.
+func (m *MockRatedMessagesRepo) Track(ctx context.Context, messageID string, albumID int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Track", ctx, messageID, albumID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Track indicates an expected call of Track.
+func (mr *MockRatedMessagesRepoMockRecorder) Track(ctx, messageID, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Track", reflect.TypeOf((*MockRatedMessagesRepo)(nil).Track), ctx, messageID, albumID)
+}
+
 // MockAppSettingsRepo is a mock of AppSettingsRepo interface.
 type MockAppSettingsRepo struct {
 	ctrl     *gomock.Controller

@@ -36,18 +36,13 @@ type Bot struct {
 	digestUC      usecase.Digests
 	alertsUC      usecase.Alerts
 	catalogUC     usecase.Catalog
+	ratingsUC     usecase.Ratings
+	syncReady     bool
 	session       *discordgo.Session
 	httpClient    *http.Client
 	mu            sync.Mutex
 	closed        bool
 	stopCh        chan struct{}
-
-	// Reaction-feedback tracking for scheduled-send messages.
-	// reactMap holds messageID → albumID for the most recent reactMapMaxSize sends.
-	// reactQueue is a FIFO used to evict the oldest entry when the map is full.
-	reactMu    sync.RWMutex
-	reactMap   map[string]int
-	reactQueue []string
 
 	// noticeMu guards lastNotice, the per-channel timestamp that throttles
 	// send-failure notices.
@@ -66,19 +61,25 @@ type Bot struct {
 	pressedButtons sync.Map
 }
 
+// Deps is what the bot delegates to.
+type Deps struct {
+	Images      usecase.Images
+	Sync        usecase.Sync
+	Rules       usecase.Rules
+	AppSettings usecase.AppSettings
+	Runs        usecase.TaskRuns
+	Digests     usecase.Digests
+	Alerts      usecase.Alerts
+	Catalog     usecase.Catalog
+	Ratings     usecase.Ratings
+	// SyncReady reports whether the media source holds what it needs to sync
+	// on a schedule. When it does not, the sync scheduler never starts; a sync
+	// can still be triggered by hand.
+	SyncReady bool
+}
+
 // NewBot creates a Discord bot that delegates to use cases.
-func NewBot(
-	cfg *config.Config,
-	l logger.Interface,
-	imagesUC usecase.Images,
-	syncUC usecase.Sync,
-	rulesUC usecase.Rules,
-	appSettingsUC usecase.AppSettings,
-	runsUC usecase.TaskRuns,
-	digestUC usecase.Digests,
-	alertsUC usecase.Alerts,
-	catalogUC usecase.Catalog,
-) (*Bot, error) {
+func NewBot(cfg *config.Config, l logger.Interface, d *Deps) (*Bot, error) {
 	s, err := discordgo.New("Bot " + cfg.Discord.Token)
 	if err != nil {
 		return nil, fmt.Errorf("discord NewSession: %w", err)
@@ -97,20 +98,20 @@ func NewBot(
 	b := &Bot{
 		cfg:           cfg,
 		l:             l,
-		imagesUC:      imagesUC,
-		syncUC:        syncUC,
-		rulesUC:       rulesUC,
-		appSettingsUC: appSettingsUC,
-		runsUC:        runsUC,
-		digestUC:      digestUC,
-		alertsUC:      alertsUC,
-		catalogUC:     catalogUC,
+		imagesUC:      d.Images,
+		syncUC:        d.Sync,
+		rulesUC:       d.Rules,
+		appSettingsUC: d.AppSettings,
+		runsUC:        d.Runs,
+		digestUC:      d.Digests,
+		alertsUC:      d.Alerts,
+		catalogUC:     d.Catalog,
+		ratingsUC:     d.Ratings,
+		syncReady:     d.SyncReady,
 		session:       s,
 		// Separate client for pCloud downloads (same generous timeout).
 		httpClient: &http.Client{Timeout: downloadTimeout},
 		stopCh:     make(chan struct{}),
-		reactMap:   make(map[string]int),
-		reactQueue: make([]string, 0, reactMapMaxSize),
 		lastNotice: make(map[string]time.Time),
 		backfills:  make(map[int64]bool),
 	}

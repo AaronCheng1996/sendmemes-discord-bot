@@ -17,9 +17,11 @@ type AppSettings struct {
 	// served through /alert-settings, which resolves the env fallback, so
 	// they stay out of this struct's JSON. A nil AlertsEnabled was never set
 	// and reads as enabled.
-	AlertsEnabled  *bool     `json:"-"`
-	AlertChannelID string    `json:"-"`
-	UpdatedAt      time.Time `json:"updated_at,omitempty"`
+	AlertsEnabled  *bool  `json:"-"`
+	AlertChannelID string `json:"-"`
+	// Options are the settings stored as one JSON document; see AppOptions.
+	Options   AppOptions `json:"options"`
+	UpdatedAt time.Time  `json:"updated_at,omitempty"`
 }
 
 // Style exposes the app-wide defaults as the bottom message-style layer.

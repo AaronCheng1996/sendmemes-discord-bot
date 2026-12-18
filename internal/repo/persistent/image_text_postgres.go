@@ -25,11 +25,14 @@ func NewImageTextsRepo(pg *postgres.Postgres) *ImageTextsRepo {
 // readableImage the predicate that goes with it: live pictures from a managed
 // media source whose album, if they have one, has not gone missing. Anything
 // else the reader could not open, or the viewer would not show.
+const readableImages = `images i LEFT JOIN albums a ON a.id = i.album_id`
+
+//nolint:gochecknoglobals // built once from the fixed list of managed sources
+var readableImage = `i.deleted_at IS NULL AND i.kind = 'image' AND i.source IN (` +
+	sqlStringList(entity.ManagedMediaSources()) + `)` +
+	` AND (a.id IS NULL OR a.missing_since IS NULL)`
+
 const (
-	readableImages = `images i LEFT JOIN albums a ON a.id = i.album_id`
-	readableImage  = `i.deleted_at IS NULL AND i.kind = 'image' AND i.source IN ('` +
-		entity.MediaSourcePCloud + `', '` + entity.MediaSourceLocal + `')` +
-		` AND (a.id IS NULL OR a.missing_since IS NULL)`
 	// stillToRead holds for a picture with no row yet, or one that failed with
 	// attempts left. Used with image_texts aliased t, LEFT JOINed.
 	stillToRead = `(t.image_id IS NULL OR (t.status = 'failed' AND NOT t.edited AND t.attempts < $1))`
