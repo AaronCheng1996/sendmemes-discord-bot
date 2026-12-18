@@ -225,7 +225,8 @@ func (uc *UseCase) SetAlbumMode(ctx context.Context, albumName string, mode enti
 	if configJSON == "" {
 		configJSON = "{}"
 	}
-	updated, err := uc.albums.Update(ctx, album.ID, album.Name, mode, configJSON)
+	// Display and Attributes are nil, so the update keeps the album's own.
+	updated, err := uc.albums.Update(ctx, album.ID, entity.AlbumEdit{Name: album.Name, SendMode: mode, SendConfigJSON: configJSON})
 	if err != nil {
 		return entity.Album{}, fmt.Errorf("ImagesUseCase - SetAlbumMode - Update %q: %w", albumName, err)
 	}

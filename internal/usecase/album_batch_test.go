@@ -26,11 +26,12 @@ func TestUpdateAlbumsMergesIntoEachAlbum(t *testing.T) {
 
 	saved := map[int]string{}
 
-	m.albums.EXPECT().Update(ctx, gomock.Any(), gomock.Any(), entity.AlbumSendModeSingle, gomock.Any()).Times(2).DoAndReturn(
-		func(_ context.Context, id int, name string, mode entity.AlbumSendMode, cfg string) (entity.Album, error) {
-			saved[id] = cfg
+	m.albums.EXPECT().Update(ctx, gomock.Any(), gomock.Any()).Times(2).DoAndReturn(
+		func(_ context.Context, id int, e entity.AlbumEdit) (entity.Album, error) {
+			require.Equal(t, entity.AlbumSendModeSingle, e.SendMode)
+			saved[id] = e.SendConfigJSON
 
-			return entity.Album{ID: id, Name: name, SendMode: mode, SendConfigJSON: cfg}, nil
+			return entity.Album{ID: id, Name: e.Name, SendMode: e.SendMode, SendConfigJSON: e.SendConfigJSON}, nil
 		})
 
 	out, err := uc.UpdateAlbums(ctx, []int{1, 2, 1}, entity.AlbumBatchChange{
@@ -51,9 +52,47 @@ func TestUpdateAlbumsKeepsEachModeWhenNoneIsGiven(t *testing.T) {
 	ctx := context.Background()
 
 	m.albums.EXPECT().GetByID(ctx, 5).Return(entity.Album{ID: 5, Name: "v", SendMode: entity.AlbumSendModeVideo}, nil)
-	m.albums.EXPECT().Update(ctx, 5, "v", entity.AlbumSendModeVideo, `{"ordered":true}`).Return(entity.Album{ID: 5}, nil)
+	m.albums.EXPECT().Update(ctx, 5, gomock.Any()).DoAndReturn(
+		func(_ context.Context, id int, e entity.AlbumEdit) (entity.Album, error) {
+			require.Equal(t, "v", e.Name)
+			require.Equal(t, entity.AlbumSendModeVideo, e.SendMode)
+			require.JSONEq(t, `{"ordered":true}`, e.SendConfigJSON)
+
+			return entity.Album{ID: id}, nil
+		})
 
 	_, err := uc.UpdateAlbums(ctx, []int{5}, entity.AlbumBatchChange{Config: json.RawMessage(`{"ordered":true}`)})
+	require.NoError(t, err)
+}
+
+// A display and an attributes change apply on their own, with no mode or
+// config change beside them: the display is set, and the attributes merge
+// key by key into what each album has.
+func TestUpdateAlbumsSetsDisplayAndMergesAttributes(t *testing.T) {
+	t.Parallel()
+
+	uc, m := adminUseCase(t)
+	ctx := context.Background()
+
+	m.albums.EXPECT().GetByID(ctx, 7).Return(entity.Album{
+		ID: 7, Name: "c", SendMode: entity.AlbumSendModeRandom,
+		Attributes: json.RawMessage(`{"other":{"x":1},"mine":{"old":true}}`),
+	}, nil)
+	m.albums.EXPECT().Update(ctx, 7, gomock.Any()).DoAndReturn(
+		func(_ context.Context, id int, e entity.AlbumEdit) (entity.Album, error) {
+			require.NotNil(t, e.Display)
+			require.Equal(t, entity.AlbumDisplay("my-renderer"), *e.Display)
+			require.Equal(t, entity.AlbumSendModeRandom, e.SendMode)
+			require.JSONEq(t, `{"other":{"x":1},"mine":{"new":1}}`, string(e.Attributes))
+
+			return entity.Album{ID: id}, nil
+		})
+
+	display := entity.AlbumDisplay(" My-Renderer ")
+	_, err := uc.UpdateAlbums(ctx, []int{7}, entity.AlbumBatchChange{
+		Display:    &display,
+		Attributes: json.RawMessage(`{"mine":{"new":1},"gone":null}`),
+	})
 	require.NoError(t, err)
 }
 
@@ -68,6 +107,8 @@ func TestUpdateAlbumsWritesNothingOnABadBatch(t *testing.T) {
 		"nothing to change": {Config: json.RawMessage(`{}`)},
 		"bad mode":          {SendMode: "Sometimes"},
 		"unknown field":     {Config: json.RawMessage(`{"nsfww":true}`)},
+		"bad display":       {Display: ptr(entity.AlbumDisplay("Not a renderer!"))},
+		"attributes array":  {Attributes: json.RawMessage(`[1,2]`)},
 	} {
 		uc, _ := adminUseCase(t)
 		_, err := uc.UpdateAlbums(ctx, []int{1}, change)
@@ -90,3 +131,5 @@ func TestUpdateAlbumsWritesNothingOnABadBatch(t *testing.T) {
 	_, err = uc.UpdateAlbums(ctx, []int{1, 99}, entity.AlbumBatchChange{SendMode: entity.AlbumSendModeSingle})
 	require.ErrorIs(t, err, errBoom)
 }
+
+func ptr[T any](v T) *T { return &v }

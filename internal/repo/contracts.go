@@ -66,7 +66,9 @@ type (
 		List(ctx context.Context, q AlbumAdminListQuery, offset, limit int) ([]entity.Album, error)
 		Count(ctx context.Context, q AlbumAdminListQuery) (int, error)
 		GetByID(ctx context.Context, id int) (entity.Album, error)
-		Create(ctx context.Context, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error)
+		// Create inserts an album. A nil Display or Attributes takes the
+		// column default.
+		Create(ctx context.Context, e entity.AlbumEdit) (entity.Album, error)
 		// ResolveByFolder maps a folder discovered by a sync run to its album
 		// row, creating one with defaultMode as its send_mode when nothing
 		// matches. The folder NAME is the album's identity and wins first: a row
@@ -81,7 +83,9 @@ type (
 		// GetRandom returns a random album whose source path is in filter's
 		// scope. Pass the zero filter to draw from the whole library.
 		GetRandom(ctx context.Context, filter entity.AlbumPathFilter) (entity.Album, error)
-		Update(ctx context.Context, id int, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error)
+		// Update writes an album's editable fields. A nil Display or
+		// Attributes keeps the stored value.
+		Update(ctx context.Context, id int, e entity.AlbumEdit) (entity.Album, error)
 		Delete(ctx context.Context, id int) error
 		// ListDrawCandidates returns every album a scheduled draw in filter's
 		// scope could consider — not missing, inside the filter — with its

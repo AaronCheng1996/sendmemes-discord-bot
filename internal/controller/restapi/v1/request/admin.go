@@ -7,16 +7,35 @@ import (
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 )
 
+// AlbumCreate is the create body for an album, and AlbumUpdate (the same
+// shape) the update body. Display and Attributes are optional: left out, a new
+// album takes the defaults (auto, none) and an updated one keeps its own.
 type AlbumCreate struct {
 	Name           string `json:"name" validate:"required"`
 	SendMode       string `json:"send_mode"`
 	SendConfigJSON string `json:"send_config_json"`
+	// Display is how sendmemes-web presents the album: "" or "auto", "grid",
+	// "reader", or a viewer plugin's renderer id.
+	Display *string `json:"display"`
+	// Attributes is a JSON object for the viewer and plugins; null clears it.
+	Attributes json.RawMessage `json:"attributes"`
 }
 
-type AlbumUpdate struct {
-	Name           string `json:"name" validate:"required"`
-	SendMode       string `json:"send_mode"`
-	SendConfigJSON string `json:"send_config_json"`
+type AlbumUpdate = AlbumCreate
+
+// Edit converts the body for the admin use case.
+func (b *AlbumCreate) Edit() entity.AlbumEdit {
+	e := entity.AlbumEdit{
+		Name:           b.Name,
+		SendMode:       entity.AlbumSendMode(b.SendMode),
+		SendConfigJSON: b.SendConfigJSON,
+		Attributes:     b.Attributes,
+	}
+	if b.Display != nil {
+		d := entity.AlbumDisplay(*b.Display)
+		e.Display = &d
+	}
+	return e
 }
 
 type ImageCreate struct {
@@ -70,6 +89,11 @@ type AlbumBatchUpdate struct {
 	// Config is laid over each album's send config: a field present replaces
 	// it, a field absent keeps it, and null resets an inherit-able field.
 	Config json.RawMessage `json:"config"`
+	// Display sets every album's display; left out, each keeps its own.
+	Display *string `json:"display"`
+	// Attributes is laid over each album's attributes one top-level key at a
+	// time: a key present replaces it, a key set to null removes it.
+	Attributes json.RawMessage `json:"attributes"`
 }
 
 // SyncSettingsPut updates the global sync cadence.

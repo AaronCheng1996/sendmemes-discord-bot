@@ -1,6 +1,9 @@
 package response
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // ViewerAlbum is an album card in sendmemes-web. It carries browsing
 // fields only; nothing here reveals how or where the album is delivered.
@@ -9,13 +12,21 @@ type ViewerAlbum struct {
 	Name string `json:"name"`
 	// Path is the folder path from the synced root, for grouping and display.
 	Path string `json:"path,omitempty"`
-	// Mode is the album's send mode. The viewer reads "Order" as "this is a
-	// comic": it opens in the vertical reader instead of the grid.
-	Mode       string     `json:"mode"`
-	MediaCount int        `json:"media_count"`
-	Likes      int        `json:"likes"`
-	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
-	CoverURL   string     `json:"cover_url,omitempty"`
+	// Mode is the album's send mode. Viewers older than Display read "Order"
+	// as "this is a comic"; current ones go by Display.
+	Mode string `json:"mode"`
+	// Display is how to present the album, already resolved: "grid",
+	// "reader", or a plugin's renderer id. Auto never reaches the viewer, so a
+	// viewer without the named renderer falls back to grid, or to reader
+	// when Mode is Order.
+	Display string `json:"display"`
+	// Attributes is the album's free-form settings for the viewer and its
+	// plugins. Left out when the album has none.
+	Attributes json.RawMessage `json:"attributes,omitempty"`
+	MediaCount int             `json:"media_count"`
+	Likes      int             `json:"likes"`
+	UpdatedAt  *time.Time      `json:"updated_at,omitempty"`
+	CoverURL   string          `json:"cover_url,omitempty"`
 	// NSFW is always present: the site treats an album that does not say as
 	// NSFW, so that a bot too old to know the field hides things rather than
 	// showing them to everyone.

@@ -17,16 +17,19 @@ type SendModeSpec struct {
 	// Color is the embed accent color for the mode's posts, so a busy channel
 	// shows at a glance what kind of post each one is.
 	Color int `json:"color"`
+	// Display is how a viewer presents an album in this mode when the album
+	// leaves its display on auto.
+	Display AlbumDisplay `json:"display"`
 }
 
 // sendModes lists every mode in the order the dashboard and Discord offer them.
 func sendModes() []SendModeSpec {
 	return []SendModeSpec{
-		{Mode: AlbumSendModeRandom, Help: "A random handful of the album per send", Color: 0x5390ff},
-		{Mode: AlbumSendModeSingle, Help: "One file per send", Color: 0x2ecc71},
-		{Mode: AlbumSendModeOrder, Help: "The album in order, a batch per send", Color: 0x9b59b6},
-		{Mode: AlbumSendModeVideo, Help: "Only the album's videos", NeedsVideo: true, Color: 0xe67e22},
-		{Mode: AlbumSendModeCustom, Help: "The album's own send settings", Color: 0x1abc9c},
+		{Mode: AlbumSendModeRandom, Help: "A random handful of the album per send", Color: 0x5390ff, Display: AlbumDisplayGrid},
+		{Mode: AlbumSendModeSingle, Help: "One file per send", Color: 0x2ecc71, Display: AlbumDisplayGrid},
+		{Mode: AlbumSendModeOrder, Help: "The album in order, a batch per send", Color: 0x9b59b6, Display: AlbumDisplayReader},
+		{Mode: AlbumSendModeVideo, Help: "Only the album's videos", NeedsVideo: true, Color: 0xe67e22, Display: AlbumDisplayGrid},
+		{Mode: AlbumSendModeCustom, Help: "The album's own send settings", Color: 0x1abc9c, Display: AlbumDisplayGrid},
 	}
 }
 

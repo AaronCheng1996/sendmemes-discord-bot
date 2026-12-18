@@ -1,0 +1,2 @@
+ALTER TABLE albums DROP COLUMN IF EXISTS attributes;
+ALTER TABLE albums DROP COLUMN IF EXISTS display;

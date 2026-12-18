@@ -26,12 +26,12 @@ func (uc *UseCase) UpdateAlbums(ctx context.Context, ids []int, change entity.Al
 		return nil, fmt.Errorf("%w: select 1 to %d albums", entity.ErrInvalidAlbumBatch, maxAlbumBatch)
 	}
 
-	mode, patch, err := checkBatchChange(change)
+	change, err := checkBatchChange(change)
 	if err != nil {
 		return nil, err
 	}
 
-	planned, err := uc.planAlbumBatch(ctx, ids, mode, patch)
+	planned, err := uc.planAlbumBatch(ctx, ids, change)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,10 @@ func (uc *UseCase) UpdateAlbums(ctx context.Context, ids []int, change entity.Al
 	for i := range planned {
 		a := &planned[i]
 
-		out, uerr := uc.albums.Update(ctx, a.ID, a.Name, a.SendMode, a.SendConfigJSON)
+		out, uerr := uc.albums.Update(ctx, a.ID, entity.AlbumEdit{
+			Name: a.Name, SendMode: a.SendMode, SendConfigJSON: a.SendConfigJSON,
+			Display: &a.Display, Attributes: a.Attributes,
+		})
 		if uerr != nil {
 			return saved, fmt.Errorf("UpdateAlbums - album %d (%d of %d saved before it): %w",
 				a.ID, len(saved), len(planned), uerr)
@@ -55,10 +58,10 @@ func (uc *UseCase) UpdateAlbums(ctx context.Context, ids []int, change entity.Al
 
 // checkBatchChange validates a batch on its own, before any album is read, so
 // a typo is reported as one rather than as a fault of whichever album came
-// first. It returns the mode to set ("" keeps each album's) and the config
-// patch (nil when the config is left alone).
-func checkBatchChange(change entity.AlbumBatchChange) (entity.AlbumSendMode, json.RawMessage, error) {
-	var mode entity.AlbumSendMode
+// first. It returns the change normalized: SendMode "" keeps each album's,
+// and Config and Attributes are nil when they are left alone.
+func checkBatchChange(change entity.AlbumBatchChange) (entity.AlbumBatchChange, error) {
+	var out entity.AlbumBatchChange
 
 	// Empty keeps each album's own mode, which is not the same as an album's
 	// empty mode (Random), so it is checked here rather than through
@@ -66,32 +69,59 @@ func checkBatchChange(change entity.AlbumBatchChange) (entity.AlbumSendMode, jso
 	if strings.TrimSpace(string(change.SendMode)) != "" {
 		m, err := entity.ParseAlbumSendMode(string(change.SendMode))
 		if err != nil {
-			return "", nil, fmt.Errorf("%w: %w", entity.ErrInvalidAlbumBatch, err)
+			return out, fmt.Errorf("%w: %w", entity.ErrInvalidAlbumBatch, err)
 		}
 
-		mode = m
+		out.SendMode = m
 	}
 
-	patch := json.RawMessage(bytes.TrimSpace(change.Config))
-	if isEmptyPatch(patch) {
-		patch = nil
+	if err := checkBatchViewerChange(change, &out); err != nil {
+		return out, err
 	}
 
-	if mode == "" && patch == nil {
-		return "", nil, fmt.Errorf("%w: nothing to change", entity.ErrInvalidAlbumBatch)
+	if patch := json.RawMessage(bytes.TrimSpace(change.Config)); !isEmptyPatch(patch) {
+		out.Config = patch
+	}
+
+	if out.SendMode == "" && out.Display == nil && out.Config == nil && out.Attributes == nil {
+		return out, fmt.Errorf("%w: nothing to change", entity.ErrInvalidAlbumBatch)
 	}
 
 	var probe entity.AlbumSendConfig
-	if _, err := probe.ApplyPatch(patch); err != nil {
-		return "", nil, err
+	if _, err := probe.ApplyPatch(out.Config); err != nil {
+		return out, err
 	}
 
-	return mode, patch, nil
+	return out, nil
+}
+
+// checkBatchViewerChange checks the display and attributes parts of a batch,
+// writing the normalized values into out.
+func checkBatchViewerChange(change entity.AlbumBatchChange, out *entity.AlbumBatchChange) error {
+	if change.Display != nil {
+		d, err := entity.ParseAlbumDisplay(string(*change.Display))
+		if err != nil {
+			return fmt.Errorf("%w: %w", entity.ErrInvalidAlbumBatch, err)
+		}
+
+		out.Display = &d
+	}
+
+	if patch := json.RawMessage(bytes.TrimSpace(change.Attributes)); !isEmptyPatch(patch) {
+		// Probing against nothing catches a patch that is not an object.
+		if _, err := entity.MergeAlbumAttributes(nil, patch); err != nil {
+			return fmt.Errorf("%w: %w", entity.ErrInvalidAlbumBatch, err)
+		}
+
+		out.Attributes = patch
+	}
+
+	return nil
 }
 
 // planAlbumBatch reads every album and works out what each becomes, writing
 // nothing.
-func (uc *UseCase) planAlbumBatch(ctx context.Context, ids []int, mode entity.AlbumSendMode, patch json.RawMessage) ([]entity.Album, error) {
+func (uc *UseCase) planAlbumBatch(ctx context.Context, ids []int, change entity.AlbumBatchChange) ([]entity.Album, error) {
 	planned := make([]entity.Album, 0, len(ids))
 
 	for _, id := range ids {
@@ -100,26 +130,49 @@ func (uc *UseCase) planAlbumBatch(ctx context.Context, ids []int, mode entity.Al
 			return nil, fmt.Errorf("%w: album %d: %w", entity.ErrInvalidAlbumBatch, id, err)
 		}
 
-		cfg, err := entity.ParseAlbumSendConfig(album.SendConfigJSON)
-		if err != nil {
-			return nil, fmt.Errorf("%w: album %q has a send config that cannot be read; fix it on its own first",
-				entity.ErrInvalidAlbumBatch, album.Name)
-		}
-
-		next, err := cfg.ApplyPatch(patch)
-		if err != nil {
+		if err := applyBatchChange(&album, &change); err != nil {
 			return nil, err
 		}
 
-		if mode != "" {
-			album.SendMode = mode
-		}
-
-		album.SendConfigJSON = next.JSON()
 		planned = append(planned, album)
 	}
 
 	return planned, nil
+}
+
+// applyBatchChange lays a checked change over one album in memory.
+func applyBatchChange(album *entity.Album, change *entity.AlbumBatchChange) error {
+	cfg, err := entity.ParseAlbumSendConfig(album.SendConfigJSON)
+	if err != nil {
+		return fmt.Errorf("%w: album %q has a send config that cannot be read; fix it on its own first",
+			entity.ErrInvalidAlbumBatch, album.Name)
+	}
+
+	next, err := cfg.ApplyPatch(change.Config)
+	if err != nil {
+		return err
+	}
+
+	album.SendConfigJSON = next.JSON()
+
+	if change.SendMode != "" {
+		album.SendMode = change.SendMode
+	}
+
+	if change.Display != nil {
+		album.Display = *change.Display
+	}
+
+	if change.Attributes != nil {
+		attrs, merr := entity.MergeAlbumAttributes(album.Attributes, change.Attributes)
+		if merr != nil {
+			return fmt.Errorf("%w: album %q: %w", entity.ErrInvalidAlbumBatch, album.Name, merr)
+		}
+
+		album.Attributes = attrs
+	}
+
+	return nil
 }
 
 // isEmptyPatch reports whether a config change changes nothing.

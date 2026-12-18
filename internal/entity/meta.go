@@ -8,6 +8,7 @@ type AppMeta struct {
 	Selections      []SelectionSpec      `json:"selections"`
 	CaptionTokens   []CaptionToken       `json:"caption_tokens"`
 	CaptionContexts []CaptionContextSpec `json:"caption_contexts"`
+	Displays        []DisplaySpec        `json:"displays"`
 }
 
 // Meta returns the build's AppMeta.
@@ -18,5 +19,6 @@ func Meta() AppMeta {
 		Selections:      Selections(),
 		CaptionTokens:   CaptionTokens(),
 		CaptionContexts: CaptionContexts(),
+		Displays:        Displays(),
 	}
 }

@@ -112,6 +112,11 @@ type AlbumBatchChange struct {
 	SendMode AlbumSendMode
 	// Config is laid over each album's send config with ApplyPatch.
 	Config json.RawMessage
+	// Display sets every album's display; nil keeps each album's own.
+	Display *AlbumDisplay
+	// Attributes is laid over each album's attributes with
+	// MergeAlbumAttributes; nil leaves them alone.
+	Attributes json.RawMessage
 }
 
 // ApplyPatch returns c with patch laid over it, the way the dashboard's batch
@@ -188,6 +193,13 @@ type Album struct {
 	SendConfigJSON string        `json:"send_config_json,omitempty"`
 	LastSentAt     *time.Time    `json:"last_sent_at,omitempty"`
 	PositiveRating int           `json:"positive_rating"`
+	// Display is how a viewer presents the album; see AlbumDisplay. Empty is
+	// auto, which follows the send mode (EffectiveDisplay).
+	Display AlbumDisplay `json:"display"`
+	// Attributes is free-form JSON the bot stores but never reads: settings
+	// for the viewer and for plugins, a top-level key per plugin by
+	// convention. Always an object; {} when nothing is set.
+	Attributes json.RawMessage `json:"attributes"`
 	// MissingSince is set when a sync run no longer finds the album's source
 	// folder. Missing albums keep their rating and config but are excluded from
 	// scheduled delivery; the field is cleared automatically if the folder

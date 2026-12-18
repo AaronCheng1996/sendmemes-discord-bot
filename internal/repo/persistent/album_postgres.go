@@ -2,6 +2,7 @@ package persistent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -40,6 +41,8 @@ func albumColumns() []string {
 		"last_sent_at",
 		"COALESCE(positive_rating, 0)",
 		"missing_since",
+		"display",
+		"attributes::text",
 	}
 }
 
@@ -51,6 +54,7 @@ func albumReturning() string {
 func scanAlbumRow(row pgx.Row) (entity.Album, error) {
 	var a entity.Album
 	var lastSentAt, missingSince *time.Time
+	var attributes string
 	if err := row.Scan(
 		&a.ID,
 		&a.Name,
@@ -63,11 +67,14 @@ func scanAlbumRow(row pgx.Row) (entity.Album, error) {
 		&lastSentAt,
 		&a.PositiveRating,
 		&missingSince,
+		&a.Display,
+		&attributes,
 	); err != nil {
 		return entity.Album{}, err
 	}
 	a.LastSentAt = lastSentAt
 	a.MissingSince = missingSince
+	a.Attributes = json.RawMessage(attributes)
 	return a, nil
 }
 
@@ -99,9 +106,11 @@ func albumListSelectBuilder(r *AlbumsRepo) sq.SelectBuilder {
 func scanAlbumListRow(rows pgx.Rows) (entity.Album, error) {
 	var a entity.Album
 	var lastSentAt, missingSince, updatedAt *time.Time
+	var attributes string
 	if err := rows.Scan(
 		&a.ID, &a.Name, &a.FolderID, &a.SourcePath, &a.HasCover, &a.CoverImageID,
 		&a.SendMode, &a.SendConfigJSON, &lastSentAt, &a.PositiveRating, &missingSince,
+		&a.Display, &attributes,
 		&a.MediaCount, &updatedAt,
 	); err != nil {
 		return entity.Album{}, err
@@ -109,6 +118,7 @@ func scanAlbumListRow(rows pgx.Rows) (entity.Album, error) {
 	a.LastSentAt = lastSentAt
 	a.MissingSince = missingSince
 	a.UpdatedAt = updatedAt
+	a.Attributes = json.RawMessage(attributes)
 
 	return a, nil
 }
@@ -305,12 +315,22 @@ func (r *AlbumsRepo) GetByID(ctx context.Context, id int) (entity.Album, error) 
 	return a, nil
 }
 
-// Create inserts a new album.
-func (r *AlbumsRepo) Create(ctx context.Context, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error) {
+// Create inserts a new album. A nil Display or Attributes takes the column
+// default (auto, no attributes).
+func (r *AlbumsRepo) Create(ctx context.Context, e entity.AlbumEdit) (entity.Album, error) {
+	cols := []string{"name", "send_mode", "send_config_json"}
+	vals := []any{e.Name, e.SendMode, sq.Expr("?::jsonb", e.SendConfigJSON)}
+	if e.Display != nil {
+		cols, vals = append(cols, "display"), append(vals, string(*e.Display))
+	}
+	if e.Attributes != nil {
+		cols, vals = append(cols, "attributes"), append(vals, sq.Expr("?::jsonb", string(e.Attributes)))
+	}
+
 	sql, args, err := r.Builder.
 		Insert("albums").
-		Columns("name", "send_mode", "send_config_json").
-		Values(name, sendMode, sq.Expr("?::jsonb", sendConfigJSON)).
+		Columns(cols...).
+		Values(vals...).
 		Suffix(albumReturning()).
 		ToSql()
 	if err != nil {
@@ -671,13 +691,22 @@ func (r *AlbumsRepo) TopRated(ctx context.Context, limit int) ([]entity.Album, e
 	return albums, nil
 }
 
-// Update changes album name by id and returns updated row.
-func (r *AlbumsRepo) Update(ctx context.Context, id int, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error) {
-	sql, args, err := r.Builder.
+// Update writes an album's editable fields and returns the updated row. A nil
+// Display or Attributes keeps the stored value.
+func (r *AlbumsRepo) Update(ctx context.Context, id int, e entity.AlbumEdit) (entity.Album, error) {
+	b := r.Builder.
 		Update("albums").
-		Set("name", name).
-		Set("send_mode", sendMode).
-		Set("send_config_json", sq.Expr("?::jsonb", sendConfigJSON)).
+		Set("name", e.Name).
+		Set("send_mode", e.SendMode).
+		Set("send_config_json", sq.Expr("?::jsonb", e.SendConfigJSON))
+	if e.Display != nil {
+		b = b.Set("display", string(*e.Display))
+	}
+	if e.Attributes != nil {
+		b = b.Set("attributes", sq.Expr("?::jsonb", string(e.Attributes)))
+	}
+
+	sql, args, err := b.
 		Where("id = ?", id).
 		Suffix(albumReturning()).
 		ToSql()

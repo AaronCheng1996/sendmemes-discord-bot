@@ -597,8 +597,13 @@ its own post, with no catalog bookkeeping.
 
 ### Admin REST API (`/v1/admin/*`, gated by `X-Admin-Key`)
 
-- Albums CRUD (`/albums`) — including per-album `send_mode` (delivery type)
-  and `send_config_json` (Custom mode overrides)
+- Albums CRUD (`/albums`) — including per-album `send_mode` (delivery type),
+  `send_config_json` (Custom mode overrides), `display` (how sendmemes-web
+  shows the album: `auto`, `grid`, `reader` or a viewer plugin's renderer id;
+  `auto` follows the send mode, so `Order` reads as a comic) and `attributes`
+  (a free-form JSON object of at most 16 KB for the viewer and its plugins, a
+  top-level key per plugin by convention; the bot stores it and never reads
+  it). An update that leaves `display` or `attributes` out keeps the album's own
 - Batch album edit (`PATCH /albums/batch`) — `{"ids": [...], "send_mode":
   "Single", "config": {"nsfw": true, "batch_size": 0}}` lays one change over
   up to 500 albums. `send_mode` omitted or empty keeps each album's own;
@@ -607,7 +612,9 @@ its own post, with no catalog bookkeeping.
   inherit-able field (`use_embed`, `include_cover`, `show_*`) and a zero value
   clears the rest. An unknown key, a wrong type or an id that does not exist
   is a `400`, and every album is checked before any is written, so a rejected
-  batch changes nothing. One audit entry (`album.batch_update`) covers the batch
+  batch changes nothing. `display` sets every album's display, and
+  `attributes` is merged one top-level key at a time (`null` removes a key).
+  One audit entry (`album.batch_update`) covers the batch
 - Images CRUD (`/images`, optional `album_id` scope; rows carry `kind` and
   `size_bytes`). Soft-deleted rows are hidden unless `include_deleted=1`, as
   missing albums are on `/albums` unless `include_missing=1`. The text read
@@ -721,7 +728,7 @@ forwarded, which is what lets a video seek. See
 
 | Route | Purpose |
 |---|---|
-| `GET /v1/viewer/albums` | Album cards, each with its `nsfw` flag: `sort` = `recent`/`popular`/`name`/`size`, `q`, `ids`, `offset`, `limit` |
+| `GET /v1/viewer/albums` | Album cards, each with its `nsfw` flag, its resolved `display` (`grid`, `reader` or a renderer id; never `auto`) and its `attributes` when it has any: `sort` = `recent`/`popular`/`name`/`size`, `q`, `ids`, `offset`, `limit` |
 | `GET /v1/viewer/albums/random` | `{ "id": n }` of a random album |
 | `GET /v1/viewer/albums/:id` | One album with all of its media, cover first, then natural filename order |
 | `POST /v1/viewer/albums/:id/like` | +1 `positive_rating` |

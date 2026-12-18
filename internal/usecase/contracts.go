@@ -324,8 +324,10 @@ type (
 		// (cover image when present, otherwise the lowest-id image in the album).
 		ListAlbums(ctx context.Context, q repo.AlbumAdminListQuery, offset, limit int) ([]entity.Album, int, error)
 		GetAlbum(ctx context.Context, id int) (entity.Album, error)
-		CreateAlbum(ctx context.Context, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error)
-		UpdateAlbum(ctx context.Context, id int, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error)
+		CreateAlbum(ctx context.Context, e entity.AlbumEdit) (entity.Album, error)
+		// UpdateAlbum writes one album. A nil Display or Attributes in e keeps
+		// the album's own.
+		UpdateAlbum(ctx context.Context, id int, e entity.AlbumEdit) (entity.Album, error)
 		// UpdateAlbums lays one change over every album in ids and returns them
 		// as saved. Every album is checked before any is written.
 		UpdateAlbums(ctx context.Context, ids []int, change entity.AlbumBatchChange) ([]entity.Album, error)

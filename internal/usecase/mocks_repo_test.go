@@ -87,18 +87,18 @@ func (mr *MockAlbumsRepoMockRecorder) Count(ctx, q any) *gomock.Call {
 }
 
 // Create mocks base method.
-func (m *MockAlbumsRepo) Create(ctx context.Context, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error) {
+func (m *MockAlbumsRepo) Create(ctx context.Context, e entity.AlbumEdit) (entity.Album, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", ctx, name, sendMode, sendConfigJSON)
+	ret := m.ctrl.Call(m, "Create", ctx, e)
 	ret0, _ := ret[0].(entity.Album)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Create indicates an expected call of Create.
-func (mr *MockAlbumsRepoMockRecorder) Create(ctx, name, sendMode, sendConfigJSON any) *gomock.Call {
+func (mr *MockAlbumsRepoMockRecorder) Create(ctx, e any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockAlbumsRepo)(nil).Create), ctx, name, sendMode, sendConfigJSON)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockAlbumsRepo)(nil).Create), ctx, e)
 }
 
 // Delete mocks base method.
@@ -294,18 +294,18 @@ func (mr *MockAlbumsRepoMockRecorder) TopRated(ctx, limit any) *gomock.Call {
 }
 
 // Update mocks base method.
-func (m *MockAlbumsRepo) Update(ctx context.Context, id int, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error) {
+func (m *MockAlbumsRepo) Update(ctx context.Context, id int, e entity.AlbumEdit) (entity.Album, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Update", ctx, id, name, sendMode, sendConfigJSON)
+	ret := m.ctrl.Call(m, "Update", ctx, id, e)
 	ret0, _ := ret[0].(entity.Album)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Update indicates an expected call of Update.
-func (mr *MockAlbumsRepoMockRecorder) Update(ctx, id, name, sendMode, sendConfigJSON any) *gomock.Call {
+func (mr *MockAlbumsRepoMockRecorder) Update(ctx, id, e any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockAlbumsRepo)(nil).Update), ctx, id, name, sendMode, sendConfigJSON)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockAlbumsRepo)(nil).Update), ctx, id, e)
 }
 
 // MockImagesRepo is a mock of ImagesRepo interface.

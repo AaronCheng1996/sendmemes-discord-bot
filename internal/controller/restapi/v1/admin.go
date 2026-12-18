@@ -130,12 +130,7 @@ func (r *V1) createAlbum(ctx *fiber.Ctx) error {
 	if err := r.v.Struct(body); err != nil {
 		return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
 	}
-	album, err := r.a.CreateAlbum(
-		ctx.UserContext(),
-		body.Name,
-		entity.AlbumSendMode(body.SendMode),
-		body.SendConfigJSON,
-	)
+	album, err := r.a.CreateAlbum(ctx.UserContext(), body.Edit())
 	if err != nil {
 		r.l.Error(err, "restapi - v1 - createAlbum")
 		return errorResponse(ctx, http.StatusBadRequest, err.Error())
@@ -144,6 +139,8 @@ func (r *V1) createAlbum(ctx *fiber.Ctx) error {
 		"name":             album.Name,
 		"send_mode":        album.SendMode,
 		"send_config_json": album.SendConfigJSON,
+		"display":          album.Display,
+		"attributes":       album.Attributes,
 	})
 	return ctx.Status(http.StatusCreated).JSON(album)
 }
@@ -173,22 +170,23 @@ func (r *V1) updateAlbum(ctx *fiber.Ctx) error {
 	if err = r.v.Struct(body); err != nil {
 		return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
 	}
-	album, err := r.a.UpdateAlbum(
-		ctx.UserContext(),
-		id,
-		body.Name,
-		entity.AlbumSendMode(body.SendMode),
-		body.SendConfigJSON,
-	)
+	album, err := r.a.UpdateAlbum(ctx.UserContext(), id, body.Edit())
 	if err != nil {
 		r.l.Error(err, "restapi - v1 - updateAlbum")
 		return errorResponse(ctx, http.StatusBadRequest, err.Error())
 	}
-	_ = r.a.RecordAudit(ctx.UserContext(), actorFromCtx(ctx), "album.update", "album", strconv.Itoa(id), map[string]any{
+	meta := map[string]any{
 		"name":             body.Name,
 		"send_mode":        body.SendMode,
 		"send_config_json": body.SendConfigJSON,
-	})
+	}
+	if body.Display != nil {
+		meta["display"] = album.Display
+	}
+	if body.Attributes != nil {
+		meta["attributes"] = album.Attributes
+	}
+	_ = r.a.RecordAudit(ctx.UserContext(), actorFromCtx(ctx), "album.update", "album", strconv.Itoa(id), meta)
 	return ctx.Status(http.StatusOK).JSON(album)
 }
 
@@ -205,10 +203,17 @@ func (r *V1) updateAlbums(ctx *fiber.Ctx) error {
 		return errorResponse(ctx, http.StatusBadRequest, "ids must list 1 to 500 albums")
 	}
 
-	albums, err := r.a.UpdateAlbums(ctx.UserContext(), body.IDs, entity.AlbumBatchChange{
-		SendMode: entity.AlbumSendMode(strings.TrimSpace(body.SendMode)),
-		Config:   body.Config,
-	})
+	change := entity.AlbumBatchChange{
+		SendMode:   entity.AlbumSendMode(strings.TrimSpace(body.SendMode)),
+		Config:     body.Config,
+		Attributes: body.Attributes,
+	}
+	if body.Display != nil {
+		d := entity.AlbumDisplay(*body.Display)
+		change.Display = &d
+	}
+
+	albums, err := r.a.UpdateAlbums(ctx.UserContext(), body.IDs, change)
 
 	// A write that fails part way has still changed the albums before it, so
 	// those are audited either way.
@@ -248,6 +253,14 @@ func (r *V1) auditAlbumBatch(ctx *fiber.Ctx, albums []entity.Album, body request
 
 	if len(body.Config) > 0 {
 		meta["config"] = body.Config
+	}
+
+	if body.Display != nil {
+		meta["display"] = *body.Display
+	}
+
+	if len(body.Attributes) > 0 {
+		meta["attributes"] = body.Attributes
 	}
 
 	err := r.a.RecordAudit(ctx.UserContext(), actorFromCtx(ctx), "album.batch_update", "album", strings.Join(ids, ","), meta)

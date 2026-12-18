@@ -36,6 +36,16 @@ sendmemes-web.
   every album; sendmemes-web decides which of its users see which. An album
   whose send config cannot be parsed is reported as NSFW.
 
+## How an album is shown
+
+Every album card carries `display`, already resolved: the album's own setting
+when it has one, else its send mode's default (`Order` → `reader`, the rest →
+`grid`). A value other than `grid` or `reader` names a renderer a viewer plugin
+registers; a viewer without that renderer falls back to the mode's default, so
+`mode` is still sent. `attributes` carries the album's free-form settings for
+those renderers (left out when empty). Both are set on the dashboard's album
+editor or through the admin API.
+
 ## Limitations
 
 - Local media source: `OpenMedia` rebuilds the path as `album/file`, so a file

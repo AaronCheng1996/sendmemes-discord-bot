@@ -160,6 +160,9 @@ func (uc *UseCase) normalizeAlbumSendMode(sendMode entity.AlbumSendMode) (entity
 	return entity.ParseAlbumSendMode(string(sendMode))
 }
 
+// errAlbumNameRequired is returned for an album saved without a name.
+var errAlbumNameRequired = errors.New("album name is required")
+
 func normalizeAlbumSendConfigJSON(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -172,36 +175,54 @@ func normalizeAlbumSendConfigJSON(raw string) (string, error) {
 	return raw, nil
 }
 
-func (uc *UseCase) CreateAlbum(ctx context.Context, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return entity.Album{}, fmt.Errorf("album name is required")
+// normalizeAlbumEdit validates every field of e and returns it ready to store.
+func (uc *UseCase) normalizeAlbumEdit(e entity.AlbumEdit) (entity.AlbumEdit, error) {
+	out := entity.AlbumEdit{Name: strings.TrimSpace(e.Name)}
+	if out.Name == "" {
+		return entity.AlbumEdit{}, errAlbumNameRequired
 	}
-	mode, err := uc.normalizeAlbumSendMode(sendMode)
-	if err != nil {
-		return entity.Album{}, err
+
+	var err error
+	if out.SendMode, err = uc.normalizeAlbumSendMode(e.SendMode); err != nil {
+		return entity.AlbumEdit{}, err
 	}
-	configJSON, err := normalizeAlbumSendConfigJSON(sendConfigJSON)
-	if err != nil {
-		return entity.Album{}, err
+
+	if out.SendConfigJSON, err = normalizeAlbumSendConfigJSON(e.SendConfigJSON); err != nil {
+		return entity.AlbumEdit{}, err
 	}
-	return uc.albums.Create(ctx, name, mode, configJSON)
+
+	if e.Display != nil {
+		d, derr := entity.ParseAlbumDisplay(string(*e.Display))
+		if derr != nil {
+			return entity.AlbumEdit{}, derr
+		}
+
+		out.Display = &d
+	}
+
+	if e.Attributes != nil {
+		if out.Attributes, err = entity.NormalizeAlbumAttributes(e.Attributes); err != nil {
+			return entity.AlbumEdit{}, err
+		}
+	}
+
+	return out, nil
 }
 
-func (uc *UseCase) UpdateAlbum(ctx context.Context, id int, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return entity.Album{}, fmt.Errorf("album name is required")
-	}
-	mode, err := uc.normalizeAlbumSendMode(sendMode)
+func (uc *UseCase) CreateAlbum(ctx context.Context, e entity.AlbumEdit) (entity.Album, error) {
+	e, err := uc.normalizeAlbumEdit(e)
 	if err != nil {
 		return entity.Album{}, err
 	}
-	configJSON, err := normalizeAlbumSendConfigJSON(sendConfigJSON)
+	return uc.albums.Create(ctx, e)
+}
+
+func (uc *UseCase) UpdateAlbum(ctx context.Context, id int, e entity.AlbumEdit) (entity.Album, error) {
+	e, err := uc.normalizeAlbumEdit(e)
 	if err != nil {
 		return entity.Album{}, err
 	}
-	return uc.albums.Update(ctx, id, name, mode, configJSON)
+	return uc.albums.Update(ctx, id, e)
 }
 
 func (uc *UseCase) DeleteAlbum(ctx context.Context, id int) error {

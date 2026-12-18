@@ -1704,18 +1704,18 @@ func (mr *MockAdminMockRecorder) BackfillCatalog(ctx, ruleID, actor any) *gomock
 }
 
 // CreateAlbum mocks base method.
-func (m *MockAdmin) CreateAlbum(ctx context.Context, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error) {
+func (m *MockAdmin) CreateAlbum(ctx context.Context, e entity.AlbumEdit) (entity.Album, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateAlbum", ctx, name, sendMode, sendConfigJSON)
+	ret := m.ctrl.Call(m, "CreateAlbum", ctx, e)
 	ret0, _ := ret[0].(entity.Album)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CreateAlbum indicates an expected call of CreateAlbum.
-func (mr *MockAdminMockRecorder) CreateAlbum(ctx, name, sendMode, sendConfigJSON any) *gomock.Call {
+func (mr *MockAdminMockRecorder) CreateAlbum(ctx, e any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateAlbum", reflect.TypeOf((*MockAdmin)(nil).CreateAlbum), ctx, name, sendMode, sendConfigJSON)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateAlbum", reflect.TypeOf((*MockAdmin)(nil).CreateAlbum), ctx, e)
 }
 
 // CreateImage mocks base method.
@@ -2213,18 +2213,18 @@ func (mr *MockAdminMockRecorder) TriggerSyncNow(ctx, actor any) *gomock.Call {
 }
 
 // UpdateAlbum mocks base method.
-func (m *MockAdmin) UpdateAlbum(ctx context.Context, id int, name string, sendMode entity.AlbumSendMode, sendConfigJSON string) (entity.Album, error) {
+func (m *MockAdmin) UpdateAlbum(ctx context.Context, id int, e entity.AlbumEdit) (entity.Album, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateAlbum", ctx, id, name, sendMode, sendConfigJSON)
+	ret := m.ctrl.Call(m, "UpdateAlbum", ctx, id, e)
 	ret0, _ := ret[0].(entity.Album)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // UpdateAlbum indicates an expected call of UpdateAlbum.
-func (mr *MockAdminMockRecorder) UpdateAlbum(ctx, id, name, sendMode, sendConfigJSON any) *gomock.Call {
+func (mr *MockAdminMockRecorder) UpdateAlbum(ctx, id, e any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateAlbum", reflect.TypeOf((*MockAdmin)(nil).UpdateAlbum), ctx, id, name, sendMode, sendConfigJSON)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateAlbum", reflect.TypeOf((*MockAdmin)(nil).UpdateAlbum), ctx, id, e)
 }
 
 // UpdateAlbums mocks base method.

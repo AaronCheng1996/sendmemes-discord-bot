@@ -179,6 +179,7 @@ func (h *Viewer) albumCard(a *entity.ViewerAlbum) response.ViewerAlbum {
 		Name:       a.Album.Name,
 		Path:       a.Album.SourcePath,
 		Mode:       string(a.Album.SendMode),
+		Display:    string(a.Album.EffectiveDisplay()),
 		MediaCount: a.Album.MediaCount,
 		Likes:      a.Album.PositiveRating,
 		UpdatedAt:  a.Album.UpdatedAt,
@@ -186,6 +187,9 @@ func (h *Viewer) albumCard(a *entity.ViewerAlbum) response.ViewerAlbum {
 	}
 	if a.CoverImageID > 0 {
 		card.CoverURL = h.mediaURL(a.CoverImageID, entity.MediaVariantThumb)
+	}
+	if a.Album.HasAttributes() {
+		card.Attributes = a.Album.Attributes
 	}
 	return card
 }
