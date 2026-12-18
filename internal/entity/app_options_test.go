@@ -76,3 +76,67 @@ func TestParseAppOptionsIgnoresUnknownKeys(t *testing.T) {
 		t.Fatalf("empty input = %+v, %v", o, err)
 	}
 }
+
+func TestAppOptionsViewerDisplays(t *testing.T) {
+	t.Parallel()
+
+	got, err := entity.AppOptions{}.ApplyPatch(json.RawMessage(
+		`{"viewer_displays":[{"value":" Spread ","label":" Two pages "},{"value":"spread","label":"again"},{"value":"comic-x"}]}`))
+	if err != nil {
+		t.Fatalf("ApplyPatch: %v", err)
+	}
+
+	want := []entity.DisplaySpec{{Value: "spread", Label: "Two pages"}, {Value: "comic-x", Label: "comic-x"}}
+	if !slices.Equal(got.ViewerDisplays, want) {
+		t.Errorf("ViewerDisplays = %+v, want %+v", got.ViewerDisplays, want)
+	}
+
+	for name, patch := range map[string]string{
+		"built in": `{"viewer_displays":[{"value":"grid"}]}`,
+		"auto":     `{"viewer_displays":[{"value":""}]}`,
+		"bad id":   `{"viewer_displays":[{"value":"two pages"}]}`,
+	} {
+		if _, err := got.ApplyPatch(json.RawMessage(patch)); !errors.Is(err, entity.ErrInvalidAppOptions) {
+			t.Errorf("%s: err = %v, want ErrInvalidAppOptions", name, err)
+		}
+	}
+}
+
+func TestAppOptionsAttributesSchema(t *testing.T) {
+	t.Parallel()
+
+	base, err := entity.AppOptions{}.ApplyPatch(json.RawMessage(`{"album_attributes_schema":{ "type": "object", "properties": {"layout": {"enum": ["spread"]}} }}`))
+	if err != nil {
+		t.Fatalf("ApplyPatch: %v", err)
+	}
+
+	if want := `{"type":"object","properties":{"layout":{"enum":["spread"]}}}`; string(base.AlbumAttributesSchema) != want {
+		t.Errorf("schema = %s, want %s", base.AlbumAttributesSchema, want)
+	}
+
+	// A patch that replaces it leaves the receiver as it was.
+	before := string(base.AlbumAttributesSchema)
+	if _, err := base.ApplyPatch(json.RawMessage(`{"album_attributes_schema":{"type":"object"}}`)); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+
+	if string(base.AlbumAttributesSchema) != before {
+		t.Errorf("the receiver changed to %s", base.AlbumAttributesSchema)
+	}
+
+	for _, clear := range []string{`null`, `{}`} {
+		got, err := base.ApplyPatch(json.RawMessage(`{"album_attributes_schema":` + clear + `}`))
+		if err != nil || got.AlbumAttributesSchema != nil {
+			t.Errorf("%s: schema %s, err %v; want it cleared", clear, got.AlbumAttributesSchema, err)
+		}
+	}
+
+	if _, err := base.ApplyPatch(json.RawMessage(`{"album_attributes_schema":["not","an","object"]}`)); !errors.Is(err, entity.ErrInvalidAppOptions) {
+		t.Errorf("an array: err = %v, want ErrInvalidAppOptions", err)
+	}
+
+	stored, err := entity.ParseAppOptions(base.JSON())
+	if err != nil || string(stored.AlbumAttributesSchema) != before {
+		t.Errorf("round trip: %s, %v", stored.AlbumAttributesSchema, err)
+	}
+}

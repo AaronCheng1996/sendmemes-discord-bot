@@ -17,11 +17,26 @@ type AppOptions struct {
 	// that shows one. Empty means any reaction counts. An entry is a unicode
 	// emoji, a custom emoji's name, or its name:id.
 	RatingEmojis []string `json:"rating_emojis,omitempty"`
+
+	// ViewerDisplays are the renderers the viewer sites' plugins register,
+	// listed so the dashboard can offer them by name. An album may still name
+	// any renderer id; this list only makes picking one easier.
+	ViewerDisplays []DisplaySpec `json:"viewer_displays,omitempty"`
+
+	// AlbumAttributesSchema is a JSON Schema describing album attributes. The
+	// dashboard builds the attributes form from it; the bot stores it and
+	// does not enforce it, since plugins are what read attributes.
+	AlbumAttributesSchema json.RawMessage `json:"album_attributes_schema,omitempty"`
 }
 
 const (
 	maxRatingEmojis   = 20
 	maxRatingEmojiLen = 100
+
+	maxViewerDisplays    = 50
+	maxDisplayLabelLen   = 100
+	maxDisplayHelpLen    = 300
+	maxAttributeSchemaSz = 32 << 10
 )
 
 // ErrInvalidAppOptions is returned for an options patch that does not decode
@@ -64,6 +79,9 @@ func (o AppOptions) ApplyPatch(patch json.RawMessage) (AppOptions, error) {
 	// The decoder fills a slice in place, so out needs backing arrays of its
 	// own or the patch would write through to o.
 	out.RatingEmojis = slices.Clone(o.RatingEmojis)
+	out.ViewerDisplays = slices.Clone(o.ViewerDisplays)
+	// json.RawMessage decodes by appending to its own array, so that too.
+	out.AlbumAttributesSchema = slices.Clone(o.AlbumAttributesSchema)
 
 	dec := json.NewDecoder(bytes.NewReader(patch))
 	dec.DisallowUnknownFields()
@@ -81,6 +99,18 @@ func (o AppOptions) ApplyPatch(patch json.RawMessage) (AppOptions, error) {
 
 // normalize trims and deduplicates the lists and enforces their limits.
 func (o *AppOptions) normalize() error {
+	if err := o.normalizeRatingEmojis(); err != nil {
+		return err
+	}
+
+	if err := o.normalizeViewerDisplays(); err != nil {
+		return err
+	}
+
+	return o.normalizeAttributesSchema()
+}
+
+func (o *AppOptions) normalizeRatingEmojis() error {
 	emojis := make([]string, 0, len(o.RatingEmojis))
 	seen := map[string]bool{}
 
@@ -102,6 +132,96 @@ func (o *AppOptions) normalize() error {
 	}
 
 	o.RatingEmojis = emojis
+
+	return nil
+}
+
+// normalizeViewerDisplays checks each entry names a plugin renderer (not a
+// built-in display), drops repeats and labels the unlabeled with their id.
+func (o *AppOptions) normalizeViewerDisplays() error {
+	out := make([]DisplaySpec, 0, len(o.ViewerDisplays))
+	seen := map[AlbumDisplay]bool{}
+
+	for _, d := range o.ViewerDisplays {
+		d, err := checkViewerDisplay(d)
+		if err != nil {
+			return err
+		}
+
+		if seen[d.Value] {
+			continue
+		}
+
+		seen[d.Value] = true
+		out = append(out, d)
+	}
+
+	if len(out) > maxViewerDisplays {
+		return fmt.Errorf("%w: at most %d viewer displays", ErrInvalidAppOptions, maxViewerDisplays)
+	}
+
+	o.ViewerDisplays = out
+
+	return nil
+}
+
+func checkViewerDisplay(d DisplaySpec) (DisplaySpec, error) {
+	v, err := ParseAlbumDisplay(string(d.Value))
+	if err != nil {
+		return d, fmt.Errorf("%w: viewer display: %w", ErrInvalidAppOptions, err)
+	}
+
+	if v == AlbumDisplayAuto || v == AlbumDisplayGrid || v == AlbumDisplayReader {
+		return d, fmt.Errorf("%w: viewer display %q is built in", ErrInvalidAppOptions, d.Value)
+	}
+
+	d.Value = v
+	d.Label = strings.TrimSpace(d.Label)
+	d.Help = strings.TrimSpace(d.Help)
+
+	if d.Label == "" {
+		d.Label = string(v)
+	}
+
+	if len(d.Label) > maxDisplayLabelLen || len(d.Help) > maxDisplayHelpLen {
+		return d, fmt.Errorf("%w: viewer display %q: label at most %d bytes, help at most %d",
+			ErrInvalidAppOptions, v, maxDisplayLabelLen, maxDisplayHelpLen)
+	}
+
+	return d, nil
+}
+
+// normalizeAttributesSchema accepts a JSON object, stored compact; null or
+// {} clears it.
+func (o *AppOptions) normalizeAttributesSchema() error {
+	raw := bytes.TrimSpace(o.AlbumAttributesSchema)
+	if len(raw) == 0 || string(raw) == jsonNull {
+		o.AlbumAttributesSchema = nil
+
+		return nil
+	}
+
+	if len(raw) > maxAttributeSchemaSz {
+		return fmt.Errorf("%w: the attributes schema is over %d KiB", ErrInvalidAppOptions, maxAttributeSchemaSz>>10)
+	}
+
+	var schema map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		return fmt.Errorf("%w: the attributes schema must be a JSON object", ErrInvalidAppOptions)
+	}
+
+	if len(schema) == 0 {
+		o.AlbumAttributesSchema = nil
+
+		return nil
+	}
+
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, raw); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidAppOptions, err)
+	}
+
+	o.AlbumAttributesSchema = compact.Bytes()
 
 	return nil
 }

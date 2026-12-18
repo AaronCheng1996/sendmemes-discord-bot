@@ -751,7 +751,11 @@ its own post, with no catalog bookkeeping.
 - Runtime options (`GET /options`, `PATCH /options`) — settings kept as one JSON
   document in `app_settings.options`. A `PATCH` replaces only the keys it
   sends; an unknown key is a `400`, so a typo is reported rather than dropped.
-  Today: `rating_emojis` (list, empty = any reaction rates an album)
+  Today: `rating_emojis` (list, empty = any reaction rates an album),
+  `viewer_displays` (the renderers the viewer sites' plugins register, as
+  `{value, label, help}`, so the album editor can offer them by name) and
+  `album_attributes_schema` (a JSON Schema the album editor builds its
+  attributes form from; stored, not enforced)
 - Manual scheduled send (`/schedule/trigger-now`) and per-album test send
   (`/albums/:id/send-test`) — both take an optional `channel_id`, falling back
   to the first enabled scheduled rule, and both run as background jobs
