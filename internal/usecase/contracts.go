@@ -134,6 +134,39 @@ type (
 		Unposted(ctx context.Context, channelID string, filter entity.AlbumPathFilter) ([]entity.Album, error)
 	}
 
+	// EventPublisher records that something happened, for webhooks and feeds.
+	// Publishing never fails the caller: an event that cannot be stored is
+	// logged and dropped, because the thing it reports has already happened.
+	EventPublisher interface {
+		Publish(ctx context.Context, typ entity.EventType, data any)
+	}
+
+	// Events is the event outbox: published to by the use cases, read by
+	// the webhook dispatcher and the feeds.
+	Events interface {
+		EventPublisher
+		// Feed returns up to limit events after the id after, oldest first,
+		// of the given types (every type when types is empty), and the
+		// newest event id overall, which a client that got nothing should
+		// remember instead.
+		Feed(ctx context.Context, after int64, types []entity.EventType, limit int) (events []entity.Event, latest int64, err error)
+	}
+
+	// Webhooks manages the outside URLs events are posted to.
+	Webhooks interface {
+		List(ctx context.Context) ([]entity.Webhook, error)
+		// Create makes a webhook and returns its signing secret, which is
+		// shown this once.
+		Create(ctx context.Context, in entity.WebhookInput) (hook entity.Webhook, secret string, err error)
+		// Update changes a webhook; with rotateSecret it also gets a new
+		// secret, returned the once. found is false for an unknown id.
+		Update(ctx context.Context, id int64, in entity.WebhookInput, rotateSecret bool) (hook entity.Webhook, secret string, found bool, err error)
+		Delete(ctx context.Context, id int64) (bool, error)
+		// Test posts a webhook.ping to one webhook now, outside the queue,
+		// and reports the status it answered with.
+		Test(ctx context.Context, id int64) (status int, found bool, err error)
+	}
+
 	// APIKeys manages the per-client API keys and checks presented ones.
 	APIKeys interface {
 		// Create makes a key and returns it with its secret, which is shown

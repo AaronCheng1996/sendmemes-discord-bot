@@ -71,3 +71,41 @@ func TestScopeGuardsStayOnTheirRoutes(t *testing.T) {
 	req.Header.Set("X-API-Key", "runs-key")
 	require.Equal(t, http.StatusUnauthorized, do(t, app, req).status)
 }
+
+// The event feed takes the events:read scope.
+func TestEventFeedNeedsItsScope(t *testing.T) {
+	t.Parallel()
+	app := viewerTestApp(t)
+
+	for key, want := range map[string]int{
+		"events-key": http.StatusOK,
+		"runs-key":   http.StatusForbidden,
+		"ingest-key": http.StatusUnauthorized, // the single ingest key never opened events
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/v1/events?after=0", http.NoBody)
+		req.Header.Set("X-API-Key", key)
+		require.Equal(t, want, do(t, app, req).status, key)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/events?types=album.exploded", http.NoBody)
+	req.Header.Set("X-API-Key", "events-key")
+	require.Equal(t, http.StatusBadRequest, do(t, app, req).status)
+}
+
+// The viewer's feed answers to the viewer key and carries only library events.
+func TestViewerEventFeed(t *testing.T) {
+	t.Parallel()
+	app := viewerTestApp(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/viewer/events?after=0", http.NoBody)
+	req.Header.Set("X-Viewer-Key", "viewer-key")
+	res := do(t, app, req)
+	require.Equal(t, http.StatusOK, res.status, res.body)
+	require.Contains(t, res.body, `"latest_id":9`)
+	require.Contains(t, res.body, "album.created")
+	require.NotContains(t, res.body, "alert.raised")
+
+	req = httptest.NewRequest(http.MethodGet, "/v1/viewer/events", http.NoBody)
+	req.Header.Set("X-API-Key", "events-key")
+	require.Equal(t, http.StatusUnauthorized, do(t, app, req).status)
+}

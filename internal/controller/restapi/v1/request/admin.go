@@ -165,3 +165,18 @@ type APIKeyCreate struct {
 	Name   string   `json:"name"`
 	Scopes []string `json:"scopes"`
 }
+
+// WebhookWrite creates or changes a webhook. On a change, a field left out
+// keeps the webhook's own; event_types [] means every type.
+type WebhookWrite struct {
+	Name         *string  `json:"name"`
+	URL          *string  `json:"url"`
+	EventTypes   []string `json:"event_types"`
+	Enabled      *bool    `json:"enabled"`
+	RotateSecret bool     `json:"rotate_secret"`
+}
+
+// Input converts the body for the webhooks use case.
+func (b *WebhookWrite) Input() entity.WebhookInput {
+	return entity.WebhookInput{Name: b.Name, URL: b.URL, EventTypes: b.EventTypes, Enabled: b.Enabled}
+}

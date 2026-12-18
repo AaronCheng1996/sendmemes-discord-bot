@@ -51,6 +51,7 @@ func (uc *UseCase) UpdateAlbums(ctx context.Context, ids []int, change entity.Al
 		}
 
 		saved = append(saved, out)
+		uc.publishAlbum(ctx, entity.EventAlbumUpdated, &out)
 	}
 
 	return saved, nil

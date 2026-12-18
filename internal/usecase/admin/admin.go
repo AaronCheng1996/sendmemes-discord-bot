@@ -34,6 +34,8 @@ type UseCase struct {
 	// catalog counts what a catalog rule's backfill would post; nil leaves
 	// that count at zero.
 	catalog usecase.Catalog
+	// publisher hears about album edits; nil publishes nothing.
+	publisher usecase.EventPublisher
 	// defaultSendMode is applied when CreateAlbum/UpdateAlbum omit a send mode.
 	defaultSendMode entity.AlbumSendMode
 	// started is when this process came up, which is also when the bot's
@@ -49,6 +51,17 @@ func WithAlerts(a usecase.Alerts) Option { return func(uc *UseCase) { uc.alerts 
 
 // errNoRuntime is returned by a manual trigger when no bot is attached.
 var errNoRuntime = errors.New("runtime trigger is not available")
+
+// WithPublisher has album edits published as events, so a viewer can show
+// a changed display or a deleted album without waiting for its next reload.
+func WithPublisher(p usecase.EventPublisher) Option { return func(uc *UseCase) { uc.publisher = p } }
+
+// publishAlbum publishes an album event, when there is a publisher.
+func (uc *UseCase) publishAlbum(ctx context.Context, typ entity.EventType, a *entity.Album) {
+	if uc.publisher != nil {
+		uc.publisher.Publish(ctx, typ, entity.AlbumEventData{AlbumID: a.ID, AlbumName: a.Name})
+	}
+}
 
 // WithCatalog lets a catalog rule's preview count the albums its forum has no
 // post for yet.
@@ -214,7 +227,13 @@ func (uc *UseCase) CreateAlbum(ctx context.Context, e entity.AlbumEdit) (entity.
 	if err != nil {
 		return entity.Album{}, err
 	}
-	return uc.albums.Create(ctx, e)
+
+	a, err := uc.albums.Create(ctx, e)
+	if err == nil {
+		uc.publishAlbum(ctx, entity.EventAlbumCreated, &a)
+	}
+
+	return a, err
 }
 
 func (uc *UseCase) UpdateAlbum(ctx context.Context, id int, e entity.AlbumEdit) (entity.Album, error) {
@@ -222,11 +241,29 @@ func (uc *UseCase) UpdateAlbum(ctx context.Context, id int, e entity.AlbumEdit) 
 	if err != nil {
 		return entity.Album{}, err
 	}
-	return uc.albums.Update(ctx, id, e)
+
+	a, err := uc.albums.Update(ctx, id, e)
+	if err == nil {
+		uc.publishAlbum(ctx, entity.EventAlbumUpdated, &a)
+	}
+
+	return a, err
 }
 
 func (uc *UseCase) DeleteAlbum(ctx context.Context, id int) error {
-	return uc.albums.Delete(ctx, id)
+	// Read first, best-effort, so the event can name what was deleted.
+	a, gerr := uc.albums.GetByID(ctx, id)
+	if gerr != nil {
+		a = entity.Album{ID: id}
+	}
+
+	if err := uc.albums.Delete(ctx, id); err != nil {
+		return err
+	}
+
+	uc.publishAlbum(ctx, entity.EventAlbumDeleted, &a)
+
+	return nil
 }
 
 // ListImages returns paginated images with preview URLs already resolved.

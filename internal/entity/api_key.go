@@ -22,6 +22,8 @@ const (
 	ScopeRunsWrite APIScope = "runs:write"
 	// ScopeImageTextWork works the OCR queue: /v1/image-text/*.
 	ScopeImageTextWork APIScope = "image-text:work"
+	// ScopeEventsRead polls the event feed: GET /v1/events.
+	ScopeEventsRead APIScope = "events:read"
 )
 
 // APIScopeSpec describes a scope for the dashboard.
@@ -35,6 +37,7 @@ func APIScopes() []APIScopeSpec {
 	return []APIScopeSpec{
 		{Scope: ScopeRunsWrite, Help: "Report task runs to the run log (POST/PATCH /v1/runs)"},
 		{Scope: ScopeImageTextWork, Help: "Work the OCR queue: fetch pending pictures, save their text (/v1/image-text/*)"},
+		{Scope: ScopeEventsRead, Help: "Poll the event feed (GET /v1/events)"},
 	}
 }
 

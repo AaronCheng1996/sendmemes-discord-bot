@@ -10,6 +10,7 @@ type AppMeta struct {
 	CaptionContexts []CaptionContextSpec `json:"caption_contexts"`
 	Displays        []DisplaySpec        `json:"displays"`
 	APIScopes       []APIScopeSpec       `json:"api_scopes"`
+	EventTypes      []EventSpec          `json:"event_types"`
 }
 
 // Meta returns the build's AppMeta.
@@ -22,5 +23,6 @@ func Meta() AppMeta {
 		CaptionContexts: CaptionContexts(),
 		Displays:        Displays(),
 		APIScopes:       APIScopes(),
+		EventTypes:      EventTypes(),
 	}
 }

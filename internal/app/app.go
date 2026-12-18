@@ -21,6 +21,7 @@ import (
 	appsettingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/appsettings"
 	cataloguc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/catalog"
 	digestuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/digest"
+	eventsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/events"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/images"
 	imagetextuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/imagetext"
 	jobsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/jobs"
@@ -29,6 +30,7 @@ import (
 	syncuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/sync"
 	taskrunsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/taskruns"
 	vieweruc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/viewer"
+	webhooksuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/webhooks"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/httpserver"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/logger"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/pkg/postgres"
@@ -67,6 +69,11 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 
 	defer alertsUseCase.Close()
 
+	// The event outbox: syncs, album edits, runs and alerts publish to it;
+	// webhooks and the feeds read it.
+	eventsUseCase := eventsuc.New(persistent.NewEventsRepo(pg), l)
+	alertsUseCase.SetPublisher(eventsUseCase)
+
 	// MediaSource (whichever kind MEDIA_SOURCE selects) + sync use case
 	sourceKind, err := mediasource.Selected(cfg)
 	if err != nil {
@@ -87,11 +94,12 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		l.Fatal(fmt.Errorf("app - Run - invalid ALBUM_DEFAULT_SEND_MODE: %w", err))
 	}
 	syncUseCase := syncuc.New(mediaSource, mediaSourceName, albumsRepo, imagesRepo, syncEventsRepo, defaultSendMode)
+	syncUseCase.SetPublisher(eventsUseCase)
 
 	// Use-Case: images, delivery rules, app settings
 	imagesUseCase := images.New(imagesRepo, albumsRepo, mediaSource, cfg.HTTP.PublicURL)
 	rulesUseCase := rulesuc.New(deliveryRulesRepo)
-	taskRunsUseCase := taskrunsuc.New(taskRunsRepo, taskrunsuc.WithObserver(alertsUseCase))
+	taskRunsUseCase := taskrunsuc.New(taskRunsRepo, taskrunsuc.WithObserver(alertsUseCase), taskrunsuc.WithObserver(eventsUseCase))
 	digestUseCase := digestuc.New(digestRepo)
 	catalogUseCase := cataloguc.New(catalogPostsRepo)
 	ratingsUseCase := ratingsuc.New(ratedMessagesRepo, catalogPostsRepo, albumsRepo, appSettingsUseCase)
@@ -129,7 +137,17 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		vieweruc.NewSigner(cfg.Viewer.APIKey, vieweruc.DefaultMediaURLWindow))
 	imageTextUseCase := imagetextuc.New(imageTextsRepo, imagesRepo, mediaSource, taskRunsRepo, adminAuditRepo)
 	adminUseCase := adminuc.New(albumsRepo, imagesRepo, imagesUseCase, rulesUseCase, appSettingsUseCase, adminAuditRepo, syncEventsRepo, taskRunsUseCase, systemRepo, statsRepo, discordBot, jobsManager, defaultSendMode,
-		adminuc.WithAlerts(alertsUseCase), adminuc.WithCatalog(catalogUseCase))
+		adminuc.WithAlerts(alertsUseCase), adminuc.WithCatalog(catalogUseCase), adminuc.WithPublisher(eventsUseCase))
+
+	// Webhooks are delivered by one goroutine until shutdown.
+	webhooksUseCase := webhooksuc.New(persistent.NewWebhooksRepo(pg), eventsUseCase, alertsUseCase, l)
+	webhookCtx, stopWebhooks := context.WithCancel(context.Background())
+	webhooksDone := make(chan struct{})
+
+	go func() {
+		defer close(webhooksDone)
+		webhooksUseCase.Run(webhookCtx)
+	}()
 
 	// HTTP Server (REST API)
 	httpServer := httpserver.New(l,
@@ -141,6 +159,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	restapi.NewRouter(httpServer.App, cfg, &restapi.Deps{
 		Admin: adminUseCase, Viewer: viewerUseCase, Runs: taskRunsUseCase, Settings: appSettingsUseCase,
 		Alerts: alertsUseCase, ImageText: imageTextUseCase, APIKeys: apiKeysUseCase,
+		Events: eventsUseCase, Webhooks: webhooksUseCase,
 	}, l)
 	httpServer.Start()
 
@@ -162,6 +181,9 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	if err = httpServer.Shutdown(); err != nil {
 		l.Error(fmt.Errorf("app - Run - httpServer.Shutdown: %w", err))
 	}
+
+	stopWebhooks()
+	<-webhooksDone
 }
 
 // defaultRulesFromEnv builds the seed delivery rules from env configuration:

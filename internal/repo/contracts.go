@@ -217,6 +217,33 @@ type (
 		AlbumFor(ctx context.Context, messageID string) (albumID int, found bool, err error)
 	}
 
+	// EventsRepo is the outbox of events for webhooks and feeds.
+	EventsRepo interface {
+		Append(ctx context.Context, typ entity.EventType, data []byte) (entity.Event, error)
+		// After returns up to limit events with an id above after, oldest
+		// first, of the given types (every type when types is empty).
+		After(ctx context.Context, after int64, types []entity.EventType, limit int) ([]entity.Event, error)
+		// LatestID is the newest event's id, 0 when there is none.
+		LatestID(ctx context.Context) (int64, error)
+		// DeleteBefore removes the events older than t.
+		DeleteBefore(ctx context.Context, t time.Time) (int64, error)
+	}
+
+	// WebhooksRepo stores the webhooks and how their deliveries are going.
+	WebhooksRepo interface {
+		List(ctx context.Context) ([]entity.Webhook, error)
+		// Get returns one webhook with its secret.
+		Get(ctx context.Context, id int64) (entity.Webhook, bool, error)
+		Create(ctx context.Context, w entity.Webhook) (entity.Webhook, error)
+		// Update writes the fields the dashboard sets: name, url, event
+		// types, enabled, and the secret.
+		Update(ctx context.Context, w entity.Webhook) (entity.Webhook, error)
+		Delete(ctx context.Context, id int64) (bool, error)
+		// SaveDelivery writes the delivery state: cursor, failures, next
+		// attempt, last status and error, last delivery.
+		SaveDelivery(ctx context.Context, w *entity.Webhook) error
+	}
+
 	// APIKeysRepo stores the per-client API keys, by the hash of their secret.
 	APIKeysRepo interface {
 		Create(ctx context.Context, key entity.APIKey, hash string) (entity.APIKey, error)

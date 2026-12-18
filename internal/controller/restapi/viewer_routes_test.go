@@ -69,9 +69,28 @@ func (fakeAPIKeys) Authenticate(_ context.Context, secret string) (entity.APIKey
 		return entity.APIKey{ID: 1, Name: "crawler", Scopes: []entity.APIScope{entity.ScopeRunsWrite}}, true, nil
 	case "ocr-key":
 		return entity.APIKey{ID: 2, Name: "ocr", Scopes: []entity.APIScope{entity.ScopeImageTextWork}}, true, nil
+	case "events-key":
+		return entity.APIKey{ID: 3, Name: "plugin", Scopes: []entity.APIScope{entity.ScopeEventsRead}}, true, nil
 	default: // unknown or revoked: the use case reports both as not found
 		return entity.APIKey{}, false, nil
 	}
+}
+
+// fakeEvents serves a feed that filters by type, as the real one does.
+type fakeEvents struct{ usecase.Events }
+
+func (fakeEvents) Feed(_ context.Context, _ int64, types []entity.EventType, _ int) ([]entity.Event, int64, error) {
+	all := []entity.Event{{ID: 8, Type: entity.EventAlbumCreated}, {ID: 9, Type: entity.EventAlertRaised}}
+
+	out := []entity.Event{}
+	for _, e := range all {
+		w := entity.Webhook{EventTypes: types}
+		if w.Wants(e.Type) {
+			out = append(out, e)
+		}
+	}
+
+	return out, 9, nil
 }
 
 // fakeImageText answers the three routes the key tests below call.
@@ -96,7 +115,7 @@ func viewerTestApp(t *testing.T) *fiber.App {
 	cfg.Admin.APIKey = "admin-key"
 	cfg.Viewer.APIKey = "viewer-key"
 	cfg.Metrics.Enabled = false
-	NewRouter(app, cfg, &Deps{Viewer: fakeViewer{}, Settings: fakeSettings{}, ImageText: fakeImageText{}, APIKeys: fakeAPIKeys{}}, logger.New("error"))
+	NewRouter(app, cfg, &Deps{Viewer: fakeViewer{}, Settings: fakeSettings{}, ImageText: fakeImageText{}, APIKeys: fakeAPIKeys{}, Events: fakeEvents{}}, logger.New("error"))
 	return app
 }
 

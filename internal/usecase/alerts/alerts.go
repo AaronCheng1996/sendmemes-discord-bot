@@ -1,6 +1,7 @@
 // Package alerts reports the bot's own failures to an operator channel in
 // Discord, so a broken sync or an undelivered post is noticed by someone who
-// can fix it rather than sitting in a log.
+// can fix it rather than sitting in a log. Every alert is also published as an
+// event, so a webhook can carry it anywhere else (a phone push, a chat app).
 package alerts
 
 import (
@@ -72,6 +73,7 @@ type UseCase struct {
 
 	mu        sync.Mutex
 	poster    usecase.AlertPoster
+	publisher usecase.EventPublisher
 	incidents map[alertKey]*incident
 
 	queue chan delivery
@@ -126,6 +128,15 @@ func (uc *UseCase) SetPoster(p usecase.AlertPoster) {
 	defer uc.mu.Unlock()
 
 	uc.poster = p
+}
+
+// SetPublisher has every alert published as an event as well, whether or not
+// alerts go to Discord: a webhook subscribed to them is its own opt-in.
+func (uc *UseCase) SetPublisher(p usecase.EventPublisher) {
+	uc.mu.Lock()
+	defer uc.mu.Unlock()
+
+	uc.publisher = p
 }
 
 // Close stops the worker. Alerts still queued are dropped.
@@ -326,7 +337,8 @@ func (uc *UseCase) run() {
 	}
 }
 
-// deliver posts one alert to the channel in force, if alerts are on.
+// deliver publishes one alert as an event and posts it to the channel in
+// force, if alerts are on.
 func (uc *UseCase) deliver(d *delivery) {
 	if d.inc != nil && !uc.isOpen(d.key, d.inc) {
 		return // recovered while queued
@@ -335,31 +347,62 @@ func (uc *UseCase) deliver(d *delivery) {
 	ctx, cancel := context.WithTimeout(context.Background(), postTimeout)
 	defer cancel()
 
-	st, err := uc.Settings(ctx)
-	if err != nil {
-		uc.l.Error(fmt.Errorf("alerts: %w", err))
+	published := uc.publish(ctx, &d.alert)
+	posted := uc.post(ctx, &d.alert)
 
-		return
-	}
-
-	p := uc.currentPoster()
-	if !st.Enabled || st.EffectiveChannelID == "" || p == nil {
-		return
-	}
-
-	if err = p.PostAlert(ctx, st.EffectiveChannelID, &d.alert); err != nil {
-		uc.l.Error(fmt.Errorf("alerts: posting the %s alert for %s/%s to %s: %w",
-			d.alert.Kind, d.alert.Source, d.alert.Task, st.EffectiveChannelID, err))
-
-		return
-	}
-
-	if d.inc != nil {
+	if d.inc != nil && (posted || published) {
 		uc.mu.Lock()
 		defer uc.mu.Unlock()
 
 		d.inc.posted = true
 	}
+}
+
+// publish hands the alert to the event outbox; false when there is none.
+func (uc *UseCase) publish(ctx context.Context, a *entity.Alert) bool {
+	uc.mu.Lock()
+	p := uc.publisher
+	uc.mu.Unlock()
+
+	if p == nil {
+		return false
+	}
+
+	typ := entity.EventAlertRaised
+	if a.Kind == entity.AlertRecovered {
+		typ = entity.EventAlertRecovered
+	}
+
+	p.Publish(ctx, typ, map[string]any{
+		"source": a.Source, "task": a.Task, "summary": a.Summary, "error": a.Error,
+		"at": a.At, "since": a.Since, "failures": a.Failures, "suppressed": a.Suppressed, "run_id": a.RunID,
+	})
+
+	return true
+}
+
+// post sends the alert to Discord; false when it did not go out.
+func (uc *UseCase) post(ctx context.Context, a *entity.Alert) bool {
+	st, err := uc.Settings(ctx)
+	if err != nil {
+		uc.l.Error(fmt.Errorf("alerts: %w", err))
+
+		return false
+	}
+
+	p := uc.currentPoster()
+	if !st.Enabled || st.EffectiveChannelID == "" || p == nil {
+		return false
+	}
+
+	if err = p.PostAlert(ctx, st.EffectiveChannelID, a); err != nil {
+		uc.l.Error(fmt.Errorf("alerts: posting the %s alert for %s/%s to %s: %w",
+			a.Kind, a.Source, a.Task, st.EffectiveChannelID, err))
+
+		return false
+	}
+
+	return true
 }
 
 func (uc *UseCase) isOpen(key alertKey, inc *incident) bool {

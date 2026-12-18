@@ -19,12 +19,13 @@ const Retention = 30 * 24 * time.Hour
 
 // UseCase records and reads task runs.
 type UseCase struct {
-	repo     repo.TaskRunsRepo
-	observer Observer
+	repo      repo.TaskRunsRepo
+	observers []Observer
 }
 
 // Observer hears about every run that reaches a terminal status, whoever
-// reported it — this process or an ingest client. The alerts use case is one.
+// reported it — this process or an ingest client. The alerts use case is one,
+// the event outbox another.
 type Observer interface {
 	ObserveRun(run *entity.TaskRun)
 }
@@ -32,8 +33,11 @@ type Observer interface {
 // Option configures a UseCase.
 type Option func(*UseCase)
 
-// WithObserver has o told about every finished run.
-func WithObserver(o Observer) Option { return func(uc *UseCase) { uc.observer = o } }
+// WithObserver has o told about every finished run. It may be given more
+// than once; observers are told in the order given.
+func WithObserver(o Observer) Option {
+	return func(uc *UseCase) { uc.observers = append(uc.observers, o) }
+}
 
 // New creates a task run use case.
 func New(r repo.TaskRunsRepo, opts ...Option) *UseCase {
@@ -47,8 +51,12 @@ func New(r repo.TaskRunsRepo, opts ...Option) *UseCase {
 
 // observe passes a stored run on once it has an outcome.
 func (uc *UseCase) observe(run *entity.TaskRun) {
-	if uc.observer != nil && run.Status != entity.TaskRunRunning {
-		uc.observer.ObserveRun(run)
+	if run.Status == entity.TaskRunRunning {
+		return
+	}
+
+	for _, o := range uc.observers {
+		o.ObserveRun(run)
 	}
 }
 

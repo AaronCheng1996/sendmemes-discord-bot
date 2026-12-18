@@ -26,6 +26,10 @@ type Deps struct {
 	ImageText usecase.ImageText
 	// APIKeys checks per-client keys. Nil leaves only the single ingest key.
 	APIKeys usecase.APIKeys
+	// Events serves the event feeds and Webhooks their management; nil
+	// leaves those routes out.
+	Events   usecase.Events
+	Webhooks usecase.Webhooks
 }
 
 // NewRouter -.
@@ -68,12 +72,18 @@ func NewRouter(app *fiber.App, cfg *config.Config, d *Deps, l logger.Interface) 
 		if d.APIKeys != nil {
 			v1.NewAPIKeyRoutes(adminGroup, d.APIKeys, d.Admin, l)
 		}
+		if d.Webhooks != nil {
+			v1.NewWebhookRoutes(adminGroup, d.Webhooks, d.Admin, l)
+		}
 
 		viewerGroup := apiV1Group.Group("/viewer")
 		v1.NewViewerMediaRoute(viewerGroup, d.Viewer, l) // signed URLs, no key
 		viewerKeyed := viewerGroup.Group("", middleware.ViewerAPIKey(cfg.Viewer.APIKey))
 		v1.NewViewerRoutes(viewerKeyed, d.Viewer, l)
 		v1.NewImageTextViewerRoutes(viewerKeyed, d.ImageText, l)
+		if d.Events != nil {
+			v1.NewViewerEventRoute(viewerKeyed, d.Events, l)
+		}
 
 		// External clients: each route takes a key carrying its scope, or the
 		// single ingest key where that has always worked. The check is on the
@@ -81,6 +91,9 @@ func NewRouter(app *fiber.App, cfg *config.Config, d *Deps, l logger.Interface) 
 		// registered after it.
 		v1.NewIngestRoutes(apiV1Group, d.Runs, scopeGuard(entity.ScopeRunsWrite, d), l)
 		v1.NewImageTextIngestRoutes(apiV1Group, d.ImageText, scopeGuard(entity.ScopeImageTextWork, d), l)
+		if d.Events != nil {
+			v1.NewEventFeedRoute(apiV1Group, d.Events, scopeGuard(entity.ScopeEventsRead, d), l)
+		}
 	}
 }
 

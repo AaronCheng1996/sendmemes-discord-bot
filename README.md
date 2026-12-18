@@ -340,6 +340,7 @@ key per client instead, each limited to the scopes it calls:
 |---|---|
 | `runs:write` | `POST /v1/runs`, `PATCH /v1/runs/:id` |
 | `image-text:work` | `/v1/image-text/*`, the OCR worker's queue |
+| `events:read` | `GET /v1/events`, the [event feed](#events-and-webhooks) |
 
 A key is shown once, when it is made (it starts `smk_`); only a hash is stored,
 and the list shows a prefix, the scopes and when it was last used. Revoking one
@@ -383,6 +384,74 @@ Settings page. Alerts are on by default whenever a channel is known.
 | `GET /v1/admin/alert-settings` | `{"enabled": true, "channel_id": "…", "source": "settings"\|"env"\|"none", "env_channel_id": "…", "effective_channel_id": "…"}` — `channel_id` is the stored value, `effective_channel_id` the one in force |
 | `PUT /v1/admin/alert-settings` | `{"enabled": true, "channel_id": "123"}`; a field left out keeps its value, `"channel_id": ""` falls back to the env var. Audited as `settings.alerts` |
 | `POST /v1/admin/alert-settings/test` | Posts a test alert even while alerts are off: `{"sent": true, "channel_id": "…"}`, or 400 with the reason |
+
+Every alert, and every recovery, is also published as an event
+(`alert.raised`, `alert.recovered`), whether or not the Discord channel is on.
+A webhook subscribed to them carries alerts anywhere else: a phone push
+service, another chat app. See the next section.
+
+### Events and webhooks
+
+The bot keeps an outbox of what happened, for clients outside it: a webhook it
+posts to, or a feed a client polls. Every event has an id that only grows, a
+type, a time and a JSON `data` object. Events are kept for 30 days.
+
+| Type | When | `data` |
+|---|---|---|
+| `album.created` | A sync found a new album, or one was created on the dashboard | `album_id`, `album_name`, and from a sync the counts and sample `file_names` |
+| `album.files_added` | A sync found new files in an album | as above, with `new_images`, `new_videos` |
+| `album.files_removed` | A sync no longer finds some of an album's files | `removed_images`, `removed_videos` |
+| `album.renamed` | A sync followed a folder to a new name | `previous_name` |
+| `album.missing` | A sync no longer finds an album's folder | |
+| `album.updated` | An album's settings changed on the dashboard (one event per album of a batch) | `album_id`, `album_name` |
+| `album.deleted` | An album was deleted on the dashboard | `album_id`, `album_name` |
+| `sync.finished` | A sync changed something (a sync that changed nothing publishes nothing) | `initial_import`, `albums_created`, `albums_changed`, `missing_albums`, `empty_scan` |
+| `run.finished` | Any task run finished: a send, a sync, an external client's run | `run_id`, `source`, `task`, `status`, `summary`, `error`, `started_at`, `finished_at` |
+| `alert.raised`, `alert.recovered` | An operator alert went out | `source`, `task`, `summary`, `error`, `at`, `since`, `failures`, `suppressed`, `run_id` |
+| `webhook.ping` | The dashboard's **Test** button | `webhook_id`, `webhook_name` |
+
+The very first import of a library publishes only its `sync.finished`, for the
+same reason it posts nothing to Discord.
+
+**Feeds.** `GET /v1/events?after=<id>&types=a,b&limit=` returns
+`{"items": [...], "latest_id": n}`, oldest first, behind a key with the
+`events:read` scope. `GET /v1/viewer/events?after=<id>` is the same for the
+viewer key, limited to the `album.*` and `sync.finished` types. A client
+remembers `latest_id` (not just the last item's id) as its next `after`.
+
+**Webhooks** are set on **Settings → Webhooks**: a name, an `http(s)` URL, and
+the types to receive (none ticked means every type). Each webhook is a cursor
+into the outbox, so:
+
+- A new webhook gets what happens from then on, not the past month.
+- Events arrive in order, one `POST` each, at least once. A receiver that
+  fails (no answer in 10 s, or anything but 2xx) holds the queue: the same
+  event is tried again after 30 s, doubling to at most an hour, and nothing
+  after it is sent first. When it answers again it gets everything it missed.
+  Five failures in a row raise an operator alert; the first success resolves it.
+- Editing a webhook clears its wait, so a fixed URL is tried at once.
+
+Each delivery carries `X-Sendmemes-Event` (the type), `X-Sendmemes-Delivery`
+(the event id, to drop a duplicate) and `X-Sendmemes-Signature:
+t=<unix time>,v1=<hex>`, where `v1` is the HMAC-SHA256 of `<t>.<body>` under the
+webhook's secret (`whsec_…`, shown once when the webhook is made or its secret
+rotated). Check it before trusting the body, and reject an old `t`:
+
+```python
+import hashlib, hmac, time
+
+def verify(secret: str, header: str, body: bytes, tolerance: int = 300) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))
+    t = int(parts["t"])
+    want = hmac.new(secret.encode(), f"{t}.".encode() + body, hashlib.sha256).hexdigest()
+    return abs(time.time() - t) <= tolerance and hmac.compare_digest(want, parts["v1"])
+```
+
+The body is `{"id", "type", "created_at", "data"}`. Admin API: `GET /webhooks`,
+`POST /webhooks` (`{"name", "url", "event_types": [...], "enabled"}`, answered
+with the `secret`), `PATCH /webhooks/:id` (any of those, plus
+`"rotate_secret": true`), `DELETE /webhooks/:id`, and `POST /webhooks/:id/test`
+(`{"status": 204}`, or `502` with the receiver's error).
 
 ### Customizing messages
 

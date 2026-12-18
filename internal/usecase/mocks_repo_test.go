@@ -945,6 +945,204 @@ func (mr *MockRatedMessagesRepoMockRecorder) Track(ctx, messageID, albumID any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Track", reflect.TypeOf((*MockRatedMessagesRepo)(nil).Track), ctx, messageID, albumID)
 }
 
+// MockEventsRepo is a mock of EventsRepo interface.
+type MockEventsRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockEventsRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockEventsRepoMockRecorder is the mock recorder for MockEventsRepo.
+type MockEventsRepoMockRecorder struct {
+	mock *MockEventsRepo
+}
+
+// NewMockEventsRepo creates a new mock instance.
+func NewMockEventsRepo(ctrl *gomock.Controller) *MockEventsRepo {
+	mock := &MockEventsRepo{ctrl: ctrl}
+	mock.recorder = &MockEventsRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockEventsRepo) EXPECT() *MockEventsRepoMockRecorder {
+	return m.recorder
+}
+
+// After mocks base method.
+func (m *MockEventsRepo) After(ctx context.Context, after int64, types []entity.EventType, limit int) ([]entity.Event, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "After", ctx, after, types, limit)
+	ret0, _ := ret[0].([]entity.Event)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// After indicates an expected call of After.
+func (mr *MockEventsRepoMockRecorder) After(ctx, after, types, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "After", reflect.TypeOf((*MockEventsRepo)(nil).After), ctx, after, types, limit)
+}
+
+// Append mocks base method.
+func (m *MockEventsRepo) Append(ctx context.Context, typ entity.EventType, data []byte) (entity.Event, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Append", ctx, typ, data)
+	ret0, _ := ret[0].(entity.Event)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Append indicates an expected call of Append.
+func (mr *MockEventsRepoMockRecorder) Append(ctx, typ, data any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Append", reflect.TypeOf((*MockEventsRepo)(nil).Append), ctx, typ, data)
+}
+
+// DeleteBefore mocks base method.
+func (m *MockEventsRepo) DeleteBefore(ctx context.Context, t time.Time) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteBefore", ctx, t)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteBefore indicates an expected call of DeleteBefore.
+func (mr *MockEventsRepoMockRecorder) DeleteBefore(ctx, t any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteBefore", reflect.TypeOf((*MockEventsRepo)(nil).DeleteBefore), ctx, t)
+}
+
+// LatestID mocks base method.
+func (m *MockEventsRepo) LatestID(ctx context.Context) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LatestID", ctx)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// LatestID indicates an expected call of LatestID.
+func (mr *MockEventsRepoMockRecorder) LatestID(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LatestID", reflect.TypeOf((*MockEventsRepo)(nil).LatestID), ctx)
+}
+
+// MockWebhooksRepo is a mock of WebhooksRepo interface.
+type MockWebhooksRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockWebhooksRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockWebhooksRepoMockRecorder is the mock recorder for MockWebhooksRepo.
+type MockWebhooksRepoMockRecorder struct {
+	mock *MockWebhooksRepo
+}
+
+// NewMockWebhooksRepo creates a new mock instance.
+func NewMockWebhooksRepo(ctrl *gomock.Controller) *MockWebhooksRepo {
+	mock := &MockWebhooksRepo{ctrl: ctrl}
+	mock.recorder = &MockWebhooksRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockWebhooksRepo) EXPECT() *MockWebhooksRepoMockRecorder {
+	return m.recorder
+}
+
+// Create mocks base method.
+func (m *MockWebhooksRepo) Create(ctx context.Context, w entity.Webhook) (entity.Webhook, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Create", ctx, w)
+	ret0, _ := ret[0].(entity.Webhook)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockWebhooksRepoMockRecorder) Create(ctx, w any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockWebhooksRepo)(nil).Create), ctx, w)
+}
+
+// Delete mocks base method.
+func (m *MockWebhooksRepo) Delete(ctx context.Context, id int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delete", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Delete indicates an expected call of Delete.
+func (mr *MockWebhooksRepoMockRecorder) Delete(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockWebhooksRepo)(nil).Delete), ctx, id)
+}
+
+// Get mocks base method.
+func (m *MockWebhooksRepo) Get(ctx context.Context, id int64) (entity.Webhook, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, id)
+	ret0, _ := ret[0].(entity.Webhook)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockWebhooksRepoMockRecorder) Get(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockWebhooksRepo)(nil).Get), ctx, id)
+}
+
+// List mocks base method.
+func (m *MockWebhooksRepo) List(ctx context.Context) ([]entity.Webhook, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List", ctx)
+	ret0, _ := ret[0].([]entity.Webhook)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// List indicates an expected call of List.
+func (mr *MockWebhooksRepoMockRecorder) List(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockWebhooksRepo)(nil).List), ctx)
+}
+
+// SaveDelivery mocks base method.
+func (m *MockWebhooksRepo) SaveDelivery(ctx context.Context, w *entity.Webhook) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveDelivery", ctx, w)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SaveDelivery indicates an expected call of SaveDelivery.
+func (mr *MockWebhooksRepoMockRecorder) SaveDelivery(ctx, w any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveDelivery", reflect.TypeOf((*MockWebhooksRepo)(nil).SaveDelivery), ctx, w)
+}
+
+// Update mocks base method.
+func (m *MockWebhooksRepo) Update(ctx context.Context, w entity.Webhook) (entity.Webhook, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Update", ctx, w)
+	ret0, _ := ret[0].(entity.Webhook)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Update indicates an expected call of Update.
+func (mr *MockWebhooksRepoMockRecorder) Update(ctx, w any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockWebhooksRepo)(nil).Update), ctx, w)
+}
+
 // MockAPIKeysRepo is a mock of APIKeysRepo interface.
 type MockAPIKeysRepo struct {
 	ctrl     *gomock.Controller

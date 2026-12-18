@@ -8,6 +8,7 @@ import (
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase"
 )
 
 const (
@@ -26,7 +27,12 @@ type UseCase struct {
 	images      repo.ImagesRepo
 	events      repo.SyncEventsRepo
 	defaultMode entity.AlbumSendMode // send_mode for albums created during sync
+	publisher   usecase.EventPublisher
 }
+
+// SetPublisher has every sync's outcome published as events. Until it is
+// called nothing is published.
+func (uc *UseCase) SetPublisher(p usecase.EventPublisher) { uc.publisher = p }
 
 // New creates a new sync use case. defaultMode is the send_mode assigned to
 // albums newly created during a sync (existing albums keep their stored mode).
@@ -189,7 +195,60 @@ func (uc *UseCase) SyncImages(ctx context.Context) (entity.SyncReport, error) {
 	if rerr := uc.recordEvents(ctx, &report, stats); rerr != nil {
 		return report, rerr
 	}
+	uc.publish(ctx, &report)
 	return report, nil
+}
+
+// publish tells webhooks and feeds what this sync changed: one event per
+// album event it recorded, then sync.finished. A sync that changed nothing
+// publishes nothing (run.finished already says it ran). The first import of a
+// library publishes only sync.finished, for the same reason it posts nothing
+// to Discord: a few thousand "new album" events would be noise.
+func (uc *UseCase) publish(ctx context.Context, report *entity.SyncReport) {
+	if uc.publisher == nil {
+		return
+	}
+
+	created, changed := 0, 0
+	all := append(append([]entity.SyncEvent{}, report.Events...), report.Notices...)
+
+	for i := range all {
+		ev := &all[i]
+
+		typ, ok := entity.SyncEventType(ev.EventType)
+		if !ok {
+			continue
+		}
+
+		if typ == entity.EventAlbumCreated {
+			created++
+		} else {
+			changed++
+		}
+
+		if report.InitialImport {
+			continue
+		}
+
+		uc.publisher.Publish(ctx, typ, entity.AlbumEventData{
+			AlbumID: ev.AlbumID, AlbumName: ev.AlbumName,
+			NewImages: ev.NewImages, NewVideos: ev.NewVideos,
+			RemovedImages: ev.RemovedImages, RemovedVideos: ev.RemovedVideos,
+			PreviousName: ev.PreviousName, FileNames: ev.FileNames,
+		})
+	}
+
+	if created+changed == 0 && !report.InitialImport && !report.EmptyScan {
+		return
+	}
+
+	uc.publisher.Publish(ctx, entity.EventSyncFinished, map[string]any{
+		"initial_import": report.InitialImport,
+		"albums_created": created,
+		"albums_changed": changed,
+		"missing_albums": len(report.MissingAlbums),
+		"empty_scan":     report.EmptyScan,
+	})
 }
 
 // groupByFolder buckets a walk's files by their album name, preserving the order
