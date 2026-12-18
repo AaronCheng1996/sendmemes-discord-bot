@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 )
@@ -27,11 +28,35 @@ type AppOptions struct {
 	// dashboard builds the attributes form from it; the bot stores it and
 	// does not enforce it, since plugins are what read attributes.
 	AlbumAttributesSchema json.RawMessage `json:"album_attributes_schema,omitempty"`
+
+	// SidecarFiles are name patterns (shell globs, case ignored) for files a
+	// sync carries along with their album besides pictures and videos. Unset
+	// means DefaultSidecarFiles; an empty list carries none.
+	SidecarFiles *[]string `json:"sidecar_files,omitempty"`
+
+	// AlbumMergePaths are folders, as delivery rules spell paths, whose
+	// subfolders all belong to the folder's own album: a comic with a folder
+	// per chapter, say. Files keep their order by subfolder, then by name.
+	AlbumMergePaths []string `json:"album_merge_paths,omitempty"`
+}
+
+// Sidecars returns the sidecar_files patterns in effect.
+func (o AppOptions) Sidecars() []string {
+	if o.SidecarFiles == nil {
+		return DefaultSidecarFiles()
+	}
+
+	return *o.SidecarFiles
 }
 
 const (
 	maxRatingEmojis   = 20
 	maxRatingEmojiLen = 100
+
+	maxSidecarPatterns   = 20
+	maxSidecarPatternLen = 100
+	maxMergePaths        = 100
+	maxMergePathLen      = 500
 
 	maxViewerDisplays    = 50
 	maxDisplayLabelLen   = 100
@@ -80,6 +105,12 @@ func (o AppOptions) ApplyPatch(patch json.RawMessage) (AppOptions, error) {
 	// own or the patch would write through to o.
 	out.RatingEmojis = slices.Clone(o.RatingEmojis)
 	out.ViewerDisplays = slices.Clone(o.ViewerDisplays)
+	out.AlbumMergePaths = slices.Clone(o.AlbumMergePaths)
+
+	if o.SidecarFiles != nil {
+		files := slices.Clone(*o.SidecarFiles)
+		out.SidecarFiles = &files
+	}
 	// json.RawMessage decodes by appending to its own array, so that too.
 	out.AlbumAttributesSchema = slices.Clone(o.AlbumAttributesSchema)
 
@@ -107,7 +138,81 @@ func (o *AppOptions) normalize() error {
 		return err
 	}
 
+	if err := o.normalizeSidecarFiles(); err != nil {
+		return err
+	}
+
+	if err := o.normalizeMergePaths(); err != nil {
+		return err
+	}
+
 	return o.normalizeAttributesSchema()
+}
+
+// normalizeSidecarFiles checks each pattern is a glob for a file name.
+func (o *AppOptions) normalizeSidecarFiles() error {
+	if o.SidecarFiles == nil {
+		return nil
+	}
+
+	out := []string{}
+
+	for _, p := range *o.SidecarFiles {
+		p = strings.TrimSpace(p)
+		if p == "" || slices.Contains(out, p) {
+			continue
+		}
+
+		if _, err := path.Match(p, ""); err != nil || strings.Contains(p, "/") || len(p) > maxSidecarPatternLen {
+			return fmt.Errorf("%w: sidecar pattern %q must be a file name pattern such as *.txt", ErrInvalidAppOptions, p)
+		}
+
+		out = append(out, p)
+	}
+
+	if len(out) > maxSidecarPatterns {
+		return fmt.Errorf("%w: at most %d sidecar patterns", ErrInvalidAppOptions, maxSidecarPatterns)
+	}
+
+	o.SidecarFiles = &out
+
+	return nil
+}
+
+// normalizeMergePaths drops empty segments and repeats, case ignored, the
+// way a path filter matches. A path of one segment is refused: that is the
+// library root, and merging it would make the whole library one album.
+func (o *AppOptions) normalizeMergePaths() error {
+	out := make([]string, 0, len(o.AlbumMergePaths))
+	seen := map[string]bool{}
+
+	for _, p := range o.AlbumMergePaths {
+		segs := strings.FieldsFunc(strings.TrimSpace(p), func(r rune) bool { return r == '/' })
+		p = strings.Join(segs, "/")
+		if p == "" || seen[strings.ToLower(p)] {
+			continue
+		}
+
+		if len(p) > maxMergePathLen {
+			return fmt.Errorf("%w: merge path %q is too long", ErrInvalidAppOptions, p)
+		}
+
+		if len(segs) < 2 {
+			return fmt.Errorf("%w: merge path %q must name a folder below the library root, root included (Media/Comics/Series)",
+				ErrInvalidAppOptions, p)
+		}
+
+		seen[strings.ToLower(p)] = true
+		out = append(out, p)
+	}
+
+	if len(out) > maxMergePaths {
+		return fmt.Errorf("%w: at most %d merge paths", ErrInvalidAppOptions, maxMergePaths)
+	}
+
+	o.AlbumMergePaths = out
+
+	return nil
 }
 
 func (o *AppOptions) normalizeRatingEmojis() error {

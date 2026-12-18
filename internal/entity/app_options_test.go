@@ -140,3 +140,54 @@ func TestAppOptionsAttributesSchema(t *testing.T) {
 		t.Errorf("round trip: %s, %v", stored.AlbumAttributesSchema, err)
 	}
 }
+
+func TestAppOptionsSidecarFiles(t *testing.T) {
+	t.Parallel()
+
+	var unset entity.AppOptions
+	if got := unset.Sidecars(); len(got) != 1 || got[0] != entity.AlbumManifestName {
+		t.Errorf("unset = %v, want the default", got)
+	}
+
+	got, err := unset.ApplyPatch(json.RawMessage(`{"sidecar_files":[" *.txt ","album.json","*.txt",""]}`))
+	if err != nil {
+		t.Fatalf("ApplyPatch: %v", err)
+	}
+
+	if s := got.Sidecars(); len(s) != 2 || s[0] != "*.txt" || s[1] != "album.json" {
+		t.Errorf("patterns = %v, want [*.txt album.json]", s)
+	}
+
+	none, err := got.ApplyPatch(json.RawMessage(`{"sidecar_files":[]}`))
+	if err != nil || len(none.Sidecars()) != 0 {
+		t.Errorf("an empty list = %v, %v; want no patterns", none.Sidecars(), err)
+	}
+}
+
+func TestAppOptionsSidecarFilesAreNamePatterns(t *testing.T) {
+	t.Parallel()
+
+	var unset entity.AppOptions
+	for _, bad := range []string{`["sub/album.json"]`, `["[unclosed"]`} {
+		if _, err := unset.ApplyPatch(json.RawMessage(`{"sidecar_files":` + bad + `}`)); !errors.Is(err, entity.ErrInvalidAppOptions) {
+			t.Errorf("%s: err = %v, want ErrInvalidAppOptions", bad, err)
+		}
+	}
+}
+
+func TestAppOptionsMergePaths(t *testing.T) {
+	t.Parallel()
+
+	got, err := entity.AppOptions{}.ApplyPatch(json.RawMessage(`{"album_merge_paths":[" /Media//Comics/Series/ ","media/comics/series",""]}`))
+	if err != nil {
+		t.Fatalf("ApplyPatch: %v", err)
+	}
+
+	if len(got.AlbumMergePaths) != 1 || got.AlbumMergePaths[0] != "Media/Comics/Series" {
+		t.Errorf("paths = %v, want [Media/Comics/Series]", got.AlbumMergePaths)
+	}
+
+	if _, err := got.ApplyPatch(json.RawMessage(`{"album_merge_paths":["Media"]}`)); !errors.Is(err, entity.ErrInvalidAppOptions) {
+		t.Errorf("the root alone: err = %v, want ErrInvalidAppOptions", err)
+	}
+}

@@ -363,6 +363,9 @@ type (
 		VerifyMedia(imageID int, variant entity.MediaVariant, exp int64, sig string) bool
 		// OpenMedia streams one live file through this server.
 		OpenMedia(ctx context.Context, imageID int, variant entity.MediaVariant, byteRange string) (repo.MediaStream, error)
+		// AlbumFile returns one of a browsable album's sidecar files by name,
+		// content included. entity.ErrViewerNotFound when there is none.
+		AlbumFile(ctx context.Context, albumID int, name string) (entity.AlbumFile, error)
 	}
 
 	Admin interface {
@@ -427,6 +430,9 @@ type (
 		// ListAlbumMedia returns an album's first `limit` live files with preview
 		// URLs, cover first — what the dashboard's expanded album row shows.
 		ListAlbumMedia(ctx context.Context, albumID, limit int) ([]entity.Image, error)
+		// ListAlbumFiles returns an album's live sidecar files, content
+		// included.
+		ListAlbumFiles(ctx context.Context, albumID int) ([]entity.AlbumFile, error)
 		// ListTaskRuns returns a page of the durable run log plus its total.
 		ListTaskRuns(ctx context.Context, q repo.TaskRunListQuery, offset, limit int) ([]entity.TaskRun, int, error)
 		// ListTaskRunSources returns the distinct sources that have reported runs.

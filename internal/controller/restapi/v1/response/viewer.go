@@ -3,6 +3,8 @@ package response
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 )
 
 // ViewerAlbum is an album card in sendmemes-web. It carries browsing
@@ -54,4 +56,30 @@ type ViewerMedia struct {
 type ViewerAlbumDetail struct {
 	ViewerAlbum
 	Media []ViewerMedia `json:"media"`
+	// Files are the album's sidecar files; GET .../files/{name} reads one.
+	Files []AlbumFile `json:"files"`
+}
+
+// AlbumFile is a sidecar file: one a sync carries along with its album.
+type AlbumFile struct {
+	Name      string    `json:"name"`
+	Size      int64     `json:"size"`
+	UpdatedAt time.Time `json:"updated_at"`
+	// HasContent says whether the file's text is kept and can be read.
+	HasContent bool `json:"has_content"`
+	// Error says why there is no content, or why an album.json was not
+	// applied.
+	Error string `json:"error,omitempty"`
+	// Content is the file's text, on the dashboard's list only.
+	Content *string `json:"content,omitempty"`
+}
+
+// NewAlbumFile describes f, leaving its content out unless withContent.
+func NewAlbumFile(f *entity.AlbumFile, withContent bool) AlbumFile {
+	out := AlbumFile{Name: f.Name, Size: f.Size, UpdatedAt: f.UpdatedAt, HasContent: f.HasContent(), Error: f.Error}
+	if withContent {
+		out.Content = f.Content
+	}
+
+	return out
 }

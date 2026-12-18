@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -70,8 +71,10 @@ type pcloudMeta struct {
 	FileID   int64  `json:"fileid"`
 	// FolderID is pCloud's own id for a folder node. It survives a rename, which
 	// is what lets a sync recognize a renamed album folder.
-	FolderID int64        `json:"folderid"`
-	Size     int64        `json:"size"`
+	FolderID int64 `json:"folderid"`
+	Size     int64 `json:"size"`
+	// Hash is pCloud's hash of the file's content.
+	Hash     uint64       `json:"hash"`
 	Contents []pcloudMeta `json:"contents"`
 }
 
@@ -475,7 +478,7 @@ func collectMedia(node pcloudMeta, albumName string, albumFolderID int64, albumP
 		}
 		kind, ok := entity.KindOfExtension(child.Name)
 		if !ok {
-			continue
+			kind = entity.MediaKindFile // the sync keeps it only if it is a sidecar
 		}
 		*out = append(*out, repo.MediaEntry{
 			FileID:           child.FileID,
@@ -485,6 +488,7 @@ func collectMedia(node pcloudMeta, albumName string, albumFolderID int64, albumP
 			ParentPath:       albumPath,
 			Kind:             kind,
 			Size:             child.Size,
+			Version:          strconv.FormatUint(child.Hash, 10),
 		})
 	}
 }

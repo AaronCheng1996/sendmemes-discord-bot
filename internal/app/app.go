@@ -61,6 +61,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	imageTextsRepo := persistent.NewImageTextsRepo(pg)
 	catalogPostsRepo := persistent.NewCatalogPostsRepo(pg)
 	ratedMessagesRepo := persistent.NewRatedMessagesRepo(pg)
+	albumFilesRepo := persistent.NewAlbumFilesRepo(pg)
 
 	// Operator alerts come first: the media source and the run log both
 	// report to them. The bot is attached as their poster once it exists.
@@ -95,6 +96,8 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	}
 	syncUseCase := syncuc.New(mediaSource, mediaSourceName, albumsRepo, imagesRepo, syncEventsRepo, defaultSendMode)
 	syncUseCase.SetPublisher(eventsUseCase)
+	syncUseCase.SetAlbumFiles(albumFilesRepo)
+	syncUseCase.SetSettings(appSettingsUseCase)
 
 	// Use-Case: images, delivery rules, app settings
 	imagesUseCase := images.New(imagesRepo, albumsRepo, mediaSource, cfg.HTTP.PublicURL)
@@ -137,9 +140,11 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	jobsManager := jobsuc.New()
 	viewerUseCase := vieweruc.New(albumsRepo, imagesRepo, imagesUseCase, mediaSource,
 		vieweruc.NewSigner(cfg.Viewer.APIKey, vieweruc.DefaultMediaURLWindow))
+	viewerUseCase.SetAlbumFiles(albumFilesRepo)
 	imageTextUseCase := imagetextuc.New(imageTextsRepo, imagesRepo, mediaSource, taskRunsRepo, adminAuditRepo)
 	adminUseCase := adminuc.New(albumsRepo, imagesRepo, imagesUseCase, rulesUseCase, appSettingsUseCase, adminAuditRepo, syncEventsRepo, taskRunsUseCase, systemRepo, statsRepo, discordBot, jobsManager, defaultSendMode,
-		adminuc.WithAlerts(alertsUseCase), adminuc.WithCatalog(catalogUseCase), adminuc.WithPublisher(eventsUseCase))
+		adminuc.WithAlerts(alertsUseCase), adminuc.WithCatalog(catalogUseCase), adminuc.WithPublisher(eventsUseCase),
+		adminuc.WithAlbumFiles(albumFilesRepo))
 
 	// Webhooks are delivered by one goroutine until shutdown.
 	webhooksUseCase := webhooksuc.New(persistent.NewWebhooksRepo(pg), eventsUseCase, alertsUseCase, l)

@@ -55,6 +55,26 @@ func (fakeViewer) OpenMedia(_ context.Context, _ int, _ entity.MediaVariant, byt
 	return repo.MediaStream{Body: io.NopCloser(strings.NewReader("bytes")), ContentType: "image/png", ContentLength: 5}, nil
 }
 
+// AlbumFile knows album 1's album.json, a file with a space in its name,
+// and a file whose content is not kept.
+func (fakeViewer) AlbumFile(_ context.Context, albumID int, name string) (entity.AlbumFile, error) {
+	text := `{"display":"reader"}`
+	notes := "chapter notes"
+
+	switch {
+	case albumID != 1:
+		return entity.AlbumFile{}, entity.ErrViewerNotFound
+	case name == "album.json":
+		return entity.AlbumFile{Name: name, Content: &text}, nil
+	case name == "Ch1 - notes.txt":
+		return entity.AlbumFile{Name: name, Content: &notes}, nil
+	case name == "big.txt":
+		return entity.AlbumFile{Name: name, Error: "too large"}, nil
+	}
+
+	return entity.AlbumFile{}, entity.ErrViewerNotFound
+}
+
 // fakeSettings supplies the ingest key NewRouter resolves per request.
 type fakeSettings struct{ usecase.AppSettings }
 
@@ -257,5 +277,37 @@ func TestImageTextRoutesEachNeedTheirOwnKey(t *testing.T) {
 			req.Header.Set(c.header, other)
 			require.Equal(t, http.StatusUnauthorized, do(t, app, req).status, "%s with %s", c.path, other)
 		}
+	}
+}
+
+// A sidecar file is served as JSON or plain text by its decoded name, never
+// sniffed; one that is unknown or has no kept content is a 404.
+func TestViewerAlbumFiles(t *testing.T) {
+	t.Parallel()
+	app := viewerTestApp(t)
+
+	get := func(path string) result {
+		req := httptest.NewRequest(http.MethodGet, path, http.NoBody)
+		req.Header.Set("X-Viewer-Key", "viewer-key")
+		return do(t, app, req)
+	}
+
+	res := get("/v1/viewer/albums/1/files/album.json")
+	require.Equal(t, http.StatusOK, res.status, res.body)
+	require.Equal(t, `{"display":"reader"}`, res.body)
+	require.Contains(t, res.header.Get("Content-Type"), "application/json")
+	require.Equal(t, "nosniff", res.header.Get("X-Content-Type-Options"))
+
+	res = get("/v1/viewer/albums/1/files/Ch1%20-%20notes.txt")
+	require.Equal(t, http.StatusOK, res.status, res.body)
+	require.Equal(t, "chapter notes", res.body)
+	require.Contains(t, res.header.Get("Content-Type"), "text/plain")
+
+	for _, path := range []string{
+		"/v1/viewer/albums/1/files/big.txt",
+		"/v1/viewer/albums/1/files/nope.json",
+		"/v1/viewer/albums/2/files/album.json",
+	} {
+		require.Equal(t, http.StatusNotFound, get(path).status, path)
 	}
 }

@@ -21,7 +21,12 @@ type UseCase struct {
 	imagesUC usecase.Images
 	source   repo.MediaSource
 	signer   *Signer
+	files    repo.AlbumFilesRepo
 }
+
+// SetAlbumFiles has albums carry their sidecar files. Until it is called an
+// album has none.
+func (uc *UseCase) SetAlbumFiles(f repo.AlbumFilesRepo) { uc.files = f }
 
 // New creates the viewer use case. signer authorizes the media URLs it hands
 // out; see NewSigner.
@@ -105,7 +110,33 @@ func (uc *UseCase) GetAlbum(ctx context.Context, id int) (entity.ViewerAlbum, []
 
 	a.MediaCount = len(media)
 
-	return entity.ViewerAlbum{Album: a, CoverImageID: uc.coverImageID(ctx, &a)}, media, nil
+	var files []entity.AlbumFile
+	if uc.files != nil {
+		if files, err = uc.files.ListByAlbum(ctx, a.ID, false); err != nil {
+			return entity.ViewerAlbum{}, nil, fmt.Errorf("ViewerUseCase - GetAlbum - files.ListByAlbum: %w", err)
+		}
+	}
+
+	return entity.ViewerAlbum{Album: a, CoverImageID: uc.coverImageID(ctx, &a), Files: files}, media, nil
+}
+
+// AlbumFile returns one of a browsable album's sidecar files.
+func (uc *UseCase) AlbumFile(ctx context.Context, albumID int, name string) (entity.AlbumFile, error) {
+	a, err := uc.albums.GetByID(ctx, albumID)
+	if err != nil || a.MissingSince != nil || uc.files == nil {
+		return entity.AlbumFile{}, entity.ErrViewerNotFound
+	}
+
+	f, found, err := uc.files.Get(ctx, albumID, name)
+	if err != nil {
+		return entity.AlbumFile{}, fmt.Errorf("ViewerUseCase - AlbumFile - files.Get: %w", err)
+	}
+
+	if !found {
+		return entity.AlbumFile{}, entity.ErrViewerNotFound
+	}
+
+	return f, nil
 }
 
 // RandomAlbum picks a random album from the whole library.

@@ -1821,6 +1821,21 @@ func (m *MockViewer) EXPECT() *MockViewerMockRecorder {
 	return m.recorder
 }
 
+// AlbumFile mocks base method.
+func (m *MockViewer) AlbumFile(ctx context.Context, albumID int, name string) (entity.AlbumFile, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AlbumFile", ctx, albumID, name)
+	ret0, _ := ret[0].(entity.AlbumFile)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AlbumFile indicates an expected call of AlbumFile.
+func (mr *MockViewerMockRecorder) AlbumFile(ctx, albumID, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AlbumFile", reflect.TypeOf((*MockViewer)(nil).AlbumFile), ctx, albumID, name)
+}
+
 // Feed mocks base method.
 func (m *MockViewer) Feed(ctx context.Context, limit int) ([]entity.Image, error) {
 	m.ctrl.T.Helper()
@@ -2200,6 +2215,21 @@ func (m *MockAdmin) HasIngestAPIKey(ctx context.Context) (bool, error) {
 func (mr *MockAdminMockRecorder) HasIngestAPIKey(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasIngestAPIKey", reflect.TypeOf((*MockAdmin)(nil).HasIngestAPIKey), ctx)
+}
+
+// ListAlbumFiles mocks base method.
+func (m *MockAdmin) ListAlbumFiles(ctx context.Context, albumID int) ([]entity.AlbumFile, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAlbumFiles", ctx, albumID)
+	ret0, _ := ret[0].([]entity.AlbumFile)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAlbumFiles indicates an expected call of ListAlbumFiles.
+func (mr *MockAdminMockRecorder) ListAlbumFiles(ctx, albumID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAlbumFiles", reflect.TypeOf((*MockAdmin)(nil).ListAlbumFiles), ctx, albumID)
 }
 
 // ListAlbumMedia mocks base method.

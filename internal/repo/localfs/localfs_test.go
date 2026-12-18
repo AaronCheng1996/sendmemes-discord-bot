@@ -17,22 +17,22 @@ func writeFile(t *testing.T, path string) {
 	require.NoError(t, os.WriteFile(path, []byte("data"), 0o600))
 }
 
-// ListMedia must skip root-level files and unrecognized extensions, and
-// derive each entry's album name from its immediate parent folder, however
-// deeply nested.
+// ListMedia must skip root-level files, list files of other kinds as
+// "file" entries (the sync decides which of them to keep), and derive each
+// entry's album name from its immediate parent folder, however deeply nested.
 func TestListMedia(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "AlbumA", "1.jpg"))
 	writeFile(t, filepath.Join(root, "AlbumA", "sub", "2.mp4"))
-	writeFile(t, filepath.Join(root, "AlbumA", "notes.txt")) // unrecognized extension
+	writeFile(t, filepath.Join(root, "AlbumA", "notes.txt")) // listed as a plain file
 	writeFile(t, filepath.Join(root, "root-level.jpg"))      // no album folder, skipped
 
 	src := New(root, "https://example.test")
 	entries, err := src.ListMedia(context.Background())
 	require.NoError(t, err)
-	require.Len(t, entries, 2)
+	require.Len(t, entries, 3)
 
 	byName := make(map[string]repo.MediaEntry, len(entries))
 	for _, e := range entries {
@@ -49,6 +49,11 @@ func TestListMedia(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "sub", video.ParentFolderName) // immediate parent, not "AlbumA"
 	require.Equal(t, entity.MediaKindVideo, video.Kind)
+
+	notes, ok := byName["notes.txt"]
+	require.True(t, ok)
+	require.Equal(t, entity.MediaKindFile, notes.Kind)
+	require.NotEmpty(t, notes.Version)
 }
 
 // FileID must be stable across calls for the same relative path (so re-syncs

@@ -34,6 +34,8 @@ type UseCase struct {
 	// catalog counts what a catalog rule's backfill would post; nil leaves
 	// that count at zero.
 	catalog usecase.Catalog
+	// files holds albums' sidecar files; nil lists none.
+	files repo.AlbumFilesRepo
 	// publisher hears about album edits; nil publishes nothing.
 	publisher usecase.EventPublisher
 	// defaultSendMode is applied when CreateAlbum/UpdateAlbum omit a send mode.
@@ -66,6 +68,9 @@ func (uc *UseCase) publishAlbum(ctx context.Context, typ entity.EventType, a *en
 // WithCatalog lets a catalog rule's preview count the albums its forum has no
 // post for yet.
 func WithCatalog(c usecase.Catalog) Option { return func(uc *UseCase) { uc.catalog = c } }
+
+// WithAlbumFiles lets the dashboard list albums' sidecar files.
+func WithAlbumFiles(f repo.AlbumFilesRepo) Option { return func(uc *UseCase) { uc.files = f } }
 
 // New creates admin usecase.
 func New(
@@ -579,6 +584,24 @@ func (uc *UseCase) ListSyncEventMedia(ctx context.Context, eventID int64) ([]ent
 	uc.attachPreviewURLs(ctx, items)
 
 	return items, nil
+}
+
+// ListAlbumFiles returns an album's live sidecar files, content included.
+func (uc *UseCase) ListAlbumFiles(ctx context.Context, albumID int) ([]entity.AlbumFile, error) {
+	if _, err := uc.albums.GetByID(ctx, albumID); err != nil {
+		return nil, err
+	}
+
+	if uc.files == nil {
+		return []entity.AlbumFile{}, nil
+	}
+
+	files, err := uc.files.ListByAlbum(ctx, albumID, false)
+	if err != nil {
+		return nil, fmt.Errorf("AdminUseCase - ListAlbumFiles: %w", err)
+	}
+
+	return files, nil
 }
 
 // ListAlbumMedia returns the album's first `limit` live files for the dashboard's

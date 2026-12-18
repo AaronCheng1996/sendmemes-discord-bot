@@ -43,6 +43,8 @@ type ViewerAlbum struct {
 	// CoverImageID is the image the album card shows: the explicit cover when
 	// there is one, else the album's first still. 0 when it has no still at all.
 	CoverImageID int
+	// Files are the album's sidecar files, filled in for one album only.
+	Files []AlbumFile
 }
 
 // Viewer album sort orders. Recent is the default because "what is new" is

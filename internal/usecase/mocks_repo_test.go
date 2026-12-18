@@ -1143,6 +1143,106 @@ func (mr *MockWebhooksRepoMockRecorder) Update(ctx, w any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockWebhooksRepo)(nil).Update), ctx, w)
 }
 
+// MockAlbumFilesRepo is a mock of AlbumFilesRepo interface.
+type MockAlbumFilesRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockAlbumFilesRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockAlbumFilesRepoMockRecorder is the mock recorder for MockAlbumFilesRepo.
+type MockAlbumFilesRepoMockRecorder struct {
+	mock *MockAlbumFilesRepo
+}
+
+// NewMockAlbumFilesRepo creates a new mock instance.
+func NewMockAlbumFilesRepo(ctrl *gomock.Controller) *MockAlbumFilesRepo {
+	mock := &MockAlbumFilesRepo{ctrl: ctrl}
+	mock.recorder = &MockAlbumFilesRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAlbumFilesRepo) EXPECT() *MockAlbumFilesRepoMockRecorder {
+	return m.recorder
+}
+
+// Find mocks base method.
+func (m *MockAlbumFilesRepo) Find(ctx context.Context, source string, fileID int64) (entity.AlbumFile, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Find", ctx, source, fileID)
+	ret0, _ := ret[0].(entity.AlbumFile)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Find indicates an expected call of Find.
+func (mr *MockAlbumFilesRepoMockRecorder) Find(ctx, source, fileID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Find", reflect.TypeOf((*MockAlbumFilesRepo)(nil).Find), ctx, source, fileID)
+}
+
+// Get mocks base method.
+func (m *MockAlbumFilesRepo) Get(ctx context.Context, albumID int, name string) (entity.AlbumFile, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, albumID, name)
+	ret0, _ := ret[0].(entity.AlbumFile)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockAlbumFilesRepoMockRecorder) Get(ctx, albumID, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockAlbumFilesRepo)(nil).Get), ctx, albumID, name)
+}
+
+// ListByAlbum mocks base method.
+func (m *MockAlbumFilesRepo) ListByAlbum(ctx context.Context, albumID int, withDeleted bool) ([]entity.AlbumFile, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByAlbum", ctx, albumID, withDeleted)
+	ret0, _ := ret[0].([]entity.AlbumFile)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByAlbum indicates an expected call of ListByAlbum.
+func (mr *MockAlbumFilesRepoMockRecorder) ListByAlbum(ctx, albumID, withDeleted any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByAlbum", reflect.TypeOf((*MockAlbumFilesRepo)(nil).ListByAlbum), ctx, albumID, withDeleted)
+}
+
+// SoftDeleteNotIn mocks base method.
+func (m *MockAlbumFilesRepo) SoftDeleteNotIn(ctx context.Context, albumID int, source string, fileIDs []int64) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SoftDeleteNotIn", ctx, albumID, source, fileIDs)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SoftDeleteNotIn indicates an expected call of SoftDeleteNotIn.
+func (mr *MockAlbumFilesRepoMockRecorder) SoftDeleteNotIn(ctx, albumID, source, fileIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SoftDeleteNotIn", reflect.TypeOf((*MockAlbumFilesRepo)(nil).SoftDeleteNotIn), ctx, albumID, source, fileIDs)
+}
+
+// Upsert mocks base method.
+func (m *MockAlbumFilesRepo) Upsert(ctx context.Context, f entity.AlbumFile) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Upsert", ctx, f)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Upsert indicates an expected call of Upsert.
+func (mr *MockAlbumFilesRepoMockRecorder) Upsert(ctx, f any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Upsert", reflect.TypeOf((*MockAlbumFilesRepo)(nil).Upsert), ctx, f)
+}
+
 // MockAPIKeysRepo is a mock of APIKeysRepo interface.
 type MockAPIKeysRepo struct {
 	ctrl     *gomock.Controller

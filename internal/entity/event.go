@@ -48,7 +48,7 @@ func EventTypes() []EventSpec {
 		{Type: EventAlbumFilesRemoved, Help: "A sync no longer finds some of an album's files", Viewer: true},
 		{Type: EventAlbumRenamed, Help: "A sync followed an album's folder to a new name", Viewer: true},
 		{Type: EventAlbumMissing, Help: "A sync no longer finds an album's folder", Viewer: true},
-		{Type: EventAlbumUpdated, Help: "An album's settings were changed on the dashboard", Viewer: true},
+		{Type: EventAlbumUpdated, Help: "An album's settings were changed on the dashboard, or a sync changed its sidecar files", Viewer: true},
 		{Type: EventAlbumDeleted, Help: "An album was deleted on the dashboard", Viewer: true},
 		{Type: EventAlbumRated, Help: "Someone rated an album: a counted reaction in Discord, or a like on the viewer"},
 		{Type: EventDeliverySent, Help: "A scheduled post or a digest reached Discord"},

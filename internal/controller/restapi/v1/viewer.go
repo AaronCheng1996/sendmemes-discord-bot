@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -45,6 +46,7 @@ func NewViewerRoutes(group fiber.Router, v usecase.Viewer, l logger.Interface) {
 	group.Get("/albums/random", h.randomAlbum) // before :id, which would swallow it
 	group.Get("/albums/:id", h.getAlbum)
 	group.Post("/albums/:id/like", h.likeAlbum)
+	group.Get("/albums/:id/files/:name", h.albumFile)
 	group.Get("/feed", h.feed)
 }
 
@@ -86,11 +88,52 @@ func (h *Viewer) getAlbum(ctx *fiber.Ctx) error {
 		return h.viewerError(ctx, err, "getAlbum")
 	}
 
-	out := response.ViewerAlbumDetail{ViewerAlbum: h.albumCard(&album), Media: make([]response.ViewerMedia, 0, len(media))}
+	out := response.ViewerAlbumDetail{
+		ViewerAlbum: h.albumCard(&album),
+		Media:       make([]response.ViewerMedia, 0, len(media)),
+		Files:       make([]response.AlbumFile, 0, len(album.Files)),
+	}
 	for i := range media {
 		out.Media = append(out.Media, h.mediaItem(&media[i], false))
 	}
+	for i := range album.Files {
+		out.Files = append(out.Files, response.NewAlbumFile(&album.Files[i], false))
+	}
 	return ctx.JSON(out)
+}
+
+// albumFile sends one sidecar file's text. It is served as JSON or plain
+// text and never sniffed, since its content is whatever the library holds.
+func (h *Viewer) albumFile(ctx *fiber.Ctx) error {
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return errorResponse(ctx, http.StatusBadRequest, "invalid id")
+	}
+	name, err := url.PathUnescape(ctx.Params("name"))
+	if err != nil || name == "" {
+		return errorResponse(ctx, http.StatusBadRequest, "invalid file name")
+	}
+
+	f, err := h.v.AlbumFile(ctx.UserContext(), id, name)
+	if err != nil {
+		return h.viewerError(ctx, err, "albumFile")
+	}
+	if f.Content == nil {
+		return errorResponse(ctx, http.StatusNotFound, "the file's content is not kept: "+f.Error)
+	}
+
+	ctx.Set(fiber.HeaderContentType, sidecarContentType(name))
+	ctx.Set(fiber.HeaderXContentTypeOptions, "nosniff")
+	ctx.Set(fiber.HeaderCacheControl, "private, no-cache")
+	return ctx.SendString(*f.Content)
+}
+
+// sidecarContentType is what a sidecar file is served as.
+func sidecarContentType(name string) string {
+	if strings.HasSuffix(strings.ToLower(name), ".json") {
+		return fiber.MIMEApplicationJSONCharsetUTF8
+	}
+	return fiber.MIMETextPlainCharsetUTF8
 }
 
 func (h *Viewer) randomAlbum(ctx *fiber.Ctx) error {

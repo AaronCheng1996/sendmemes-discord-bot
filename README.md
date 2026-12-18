@@ -209,6 +209,47 @@ As a safety net, a sync that finds **no media at all** skips the missing pass
 entirely and logs a warning — that almost always means a broken source, a wrong
 root ID or expired credentials rather than an intentionally emptied library.
 
+**One album from many folders.** An album is normally one folder. A comic kept
+as a folder per chapter would then be a dozen albums; list its folder in the
+`album_merge_paths` option (Settings → Sync, or `PATCH /v1/admin/options`) and
+every folder below it belongs to its album instead. Paths are spelled the way
+rule filters spell them (`Media/Comics/Series`, whole segments, case ignored).
+A merged file is named after its subfolders, `Vol1 - Ch1 - 001.jpg`, so the
+album reads chapter by chapter. The chapters' own albums stop being seen, so
+they are flagged missing like any vanished folder, and their files move over
+without being announced again. When two merge paths nest, the outer one wins.
+
+### Sidecar files and `album.json`
+
+Besides pictures and videos, a sync keeps the files the `sidecar_files` option
+names: shell globs on the file name, case ignored, `["album.json"]` when unset
+(an empty list keeps none). Each is listed with its album; its text is stored
+too when it is UTF-8 and at most 64 KiB. A file is read again only when the
+source reports it changed (pCloud's content hash, a local file's size and
+modification time). A file in a merged subfolder keeps its prefix, so only an
+`album.json` directly in the album's folder is the album's.
+
+`album.json` is also applied to its album whenever it changes:
+
+```json
+{
+  "display": "spread",
+  "attributes": { "spread": { "rtl": true } },
+  "anything": "else is left for plugins to read"
+}
+```
+
+`display` sets the album's viewer display, and `attributes` is merged over the
+album's own (a key set to `null` removes it), exactly as a batch edit does. A
+file that cannot be applied changes nothing and says why in the album's file
+list. Since the file wins whenever it changes, an album's dashboard edits last
+only until its `album.json` is edited next.
+
+The viewer API lists an album's files and serves each one
+(`GET /v1/viewer/albums/:id/files/:name`), which is how a viewer site's
+plugins read them; the dashboard shows them in the album's settings. A change
+to an album's files publishes `album.updated`.
+
 ### Scoping a rule to part of the library
 
 Every album records the full path of its source folder (`albums.source_path`,
@@ -403,7 +444,7 @@ type, a time and a JSON `data` object. Events are kept for 30 days.
 | `album.files_removed` | A sync no longer finds some of an album's files | `removed_images`, `removed_videos` |
 | `album.renamed` | A sync followed a folder to a new name | `previous_name` |
 | `album.missing` | A sync no longer finds an album's folder | |
-| `album.updated` | An album's settings changed on the dashboard (one event per album of a batch) | `album_id`, `album_name` |
+| `album.updated` | An album's settings changed on the dashboard (one event per album of a batch), or a sync changed its sidecar files | `album_id`, `album_name`; `file_names` when sidecar files changed |
 | `album.deleted` | An album was deleted on the dashboard | `album_id`, `album_name` |
 | `album.rated` | A reaction that counts as a rating in Discord, or a like on the viewer | `album_id`, `album_name`, `via` (`discord` or `viewer`) |
 | `sync.finished` | A sync changed something (a sync that changed nothing publishes nothing) | `initial_import`, `albums_created`, `albums_changed`, `missing_albums`, `empty_scan` |
@@ -757,7 +798,10 @@ its own post, with no catalog bookkeeping.
   `viewer_displays` (the renderers the viewer sites' plugins register, as
   `{value, label, help}`, so the album editor can offer them by name) and
   `album_attributes_schema` (a JSON Schema the album editor builds its
-  attributes form from; stored, not enforced)
+  attributes form from; stored, not enforced), `sidecar_files` and
+  `album_merge_paths` (see [Sidecar files](#sidecar-files-and-albumjson) and
+  [Reorganizing the media library](#reorganizing-the-media-library))
+- An album's sidecar files, content included (`GET /albums/:id/files`)
 - Manual scheduled send (`/schedule/trigger-now`) and per-album test send
   (`/albums/:id/send-test`) — both take an optional `channel_id`, falling back
   to the first enabled scheduled rule, and both run as background jobs
@@ -826,7 +870,8 @@ forwarded, which is what lets a video seek. See
 |---|---|
 | `GET /v1/viewer/albums` | Album cards, each with its `nsfw` flag, its resolved `display` (`grid`, `reader` or a renderer id; never `auto`) and its `attributes` when it has any: `sort` = `recent`/`popular`/`name`/`size`, `q`, `ids`, `offset`, `limit` |
 | `GET /v1/viewer/albums/random` | `{ "id": n }` of a random album |
-| `GET /v1/viewer/albums/:id` | One album with all of its media, cover first, then natural filename order |
+| `GET /v1/viewer/albums/:id` | One album with all of its media, cover first, then natural filename order, and its sidecar `files` (`name`, `size`, `updated_at`, `has_content`, `error`) |
+| `GET /v1/viewer/albums/:id/files/:name` | One sidecar file's text, as `application/json` for `.json` and `text/plain` otherwise; `404` when the album has no such file or its content is not kept |
 | `POST /v1/viewer/albums/:id/like` | +1 `positive_rating` |
 | `GET /v1/viewer/feed?limit=` | Random files from across the library |
 | `GET /v1/viewer/search?q=&offset=&limit=` | Pictures whose [text](#text-in-pictures-ocr) contains `q`, newest first: `{id, album_id, text}` in the paginated envelope. Case, spaces and full-width forms do not matter, and Traditional finds Simplified |

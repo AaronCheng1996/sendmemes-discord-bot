@@ -72,7 +72,7 @@ func (s *Source) ListMedia(_ context.Context) ([]repo.MediaEntry, error) {
 		}
 		kind, ok := entity.KindOfExtension(d.Name())
 		if !ok {
-			return nil
+			kind = entity.MediaKindFile // the sync keeps it only if it is a sidecar
 		}
 		info, err := d.Info()
 		if err != nil {
@@ -91,6 +91,7 @@ func (s *Source) ListMedia(_ context.Context) ([]repo.MediaEntry, error) {
 			ParentPath: joinPath(filepath.Base(s.root), filepath.ToSlash(dir)),
 			Kind:       kind,
 			Size:       info.Size(),
+			Version:    fmt.Sprintf("%d-%d", info.Size(), info.ModTime().UnixNano()),
 		})
 		return nil
 	})

@@ -658,6 +658,23 @@ func (r *V1) listSyncEventMedia(ctx *fiber.Ctx) error {
 // album row renders.
 const defaultAlbumMediaLimit = 6
 
+func (r *V1) listAlbumFiles(ctx *fiber.Ctx) error {
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return errorResponse(ctx, http.StatusBadRequest, "invalid id")
+	}
+	files, err := r.a.ListAlbumFiles(ctx.UserContext(), id)
+	if err != nil {
+		r.l.Error(err, "restapi - v1 - listAlbumFiles")
+		return errorResponse(ctx, http.StatusNotFound, "album not found")
+	}
+	out := make([]response.AlbumFile, 0, len(files))
+	for i := range files {
+		out = append(out, response.NewAlbumFile(&files[i], true))
+	}
+	return ctx.Status(http.StatusOK).JSON(out)
+}
+
 func (r *V1) listAlbumMedia(ctx *fiber.Ctx) error {
 	id, err := parseIDParam(ctx)
 	if err != nil {

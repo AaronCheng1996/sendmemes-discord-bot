@@ -28,11 +28,40 @@ type UseCase struct {
 	events      repo.SyncEventsRepo
 	defaultMode entity.AlbumSendMode // send_mode for albums created during sync
 	publisher   usecase.EventPublisher
+	files       repo.AlbumFilesRepo
+	settings    settingsReader
+}
+
+// settingsReader is where a sync reads the options it follows.
+type settingsReader interface {
+	Get(ctx context.Context) (entity.AppSettings, error)
 }
 
 // SetPublisher has every sync's outcome published as events. Until it is
 // called nothing is published.
 func (uc *UseCase) SetPublisher(p usecase.EventPublisher) { uc.publisher = p }
+
+// SetAlbumFiles has a sync keep albums' sidecar files. Until it is called
+// files other than pictures and videos are ignored.
+func (uc *UseCase) SetAlbumFiles(files repo.AlbumFilesRepo) { uc.files = files }
+
+// SetSettings has a sync follow the sidecar_files and album_merge_paths
+// options. Until it is called both keep their defaults.
+func (uc *UseCase) SetSettings(s settingsReader) { uc.settings = s }
+
+// options reads the options a sync follows.
+func (uc *UseCase) options(ctx context.Context) (entity.AppOptions, error) {
+	if uc.settings == nil {
+		return entity.AppOptions{}, nil
+	}
+
+	s, err := uc.settings.Get(ctx)
+	if err != nil {
+		return entity.AppOptions{}, fmt.Errorf("SyncUseCase - SyncImages - settings.Get: %w", err)
+	}
+
+	return s.Options, nil
+}
 
 // New creates a new sync use case. defaultMode is the send_mode assigned to
 // albums newly created during a sync (existing albums keep their stored mode).
@@ -73,7 +102,9 @@ type albumSyncStats struct {
 	renamedFrom string
 	// vanished marks an album whose folder was not in this walk at all, as
 	// opposed to one that merely lost some files.
-	vanished      bool
+	vanished bool
+	// filesChanged names the sidecar files that came, changed or went.
+	filesChanged  []string
 	newImages     int
 	newVideos     int
 	fileNames     []string
@@ -88,12 +119,17 @@ type albumSyncStats struct {
 //     (following a rename by folder id) and upsert every file row.
 //  2. Soft-delete the rows for files the folder no longer holds.
 //  3. Detect cover images (filename matches cover.* or _cover.*) and update album.has_cover.
-//  4. Flag the albums whose folder disappeared and soft-delete their files too.
-//  5. Record one sync event per album that changed. Events describing new
+//  4. Bring the album's sidecar files up to date, applying a changed album.json.
+//  5. Flag the albums whose folder disappeared and soft-delete their files too.
+//  6. Record one sync event per album that changed. Events describing new
 //     content go to report.Events (deliverable to Discord); removals and renames
 //     go to report.Notices, which is for the activity log only. InitialImport is
 //     set when the database had no albums before this run, so callers can
 //     suppress notifications on first import.
+//
+// Folders below an album_merge_paths entry are filed under that folder's
+// album first (applyMergePaths), and only the files sidecar_files names are
+// kept besides pictures and videos.
 //
 // Nothing here deletes a row. Both an album and a file are retired by a flag, so
 // a folder that is moved away and comes back recovers on its own.
@@ -106,12 +142,21 @@ func (uc *UseCase) SyncImages(ctx context.Context) (entity.SyncReport, error) {
 	}
 	report := entity.SyncReport{InitialImport: priorAlbums == 0}
 
+	opts, err := uc.options(ctx)
+	if err != nil {
+		return report, err
+	}
+
 	entries, err := uc.source.ListMedia(ctx)
 	if err != nil {
 		return report, fmt.Errorf("SyncUseCase - SyncImages - ListMedia: %w", err)
 	}
 
-	groups := groupByFolder(entries)
+	media, sidecars := partitionEntries(entries, opts.Sidecars())
+	media = applyMergePaths(media, opts.AlbumMergePaths)
+	filesByAlbum := sidecarsByAlbum(applyMergePaths(sidecars, opts.AlbumMergePaths))
+
+	groups := groupByFolder(media)
 	stats := make(map[string]*albumSyncStats, len(groups))
 	seen := make([]string, 0, len(groups))
 
@@ -155,6 +200,10 @@ func (uc *UseCase) SyncImages(ctx context.Context) (entity.SyncReport, error) {
 			// Non-fatal: log via error return but continue processing other albums.
 			_ = cerr // caller (scheduler) logs the returned error; we just skip this album's cover
 		}
+
+		if st.filesChanged, err = uc.syncSidecars(ctx, &album, filesByAlbum[group.name]); err != nil {
+			return report, err
+		}
 	}
 
 	// Reconcile the missing flag: albums seen this run are cleared, albums that
@@ -165,51 +214,90 @@ func (uc *UseCase) SyncImages(ctx context.Context) (entity.SyncReport, error) {
 	// broken source, a wrong root ID or an auth problem than the user emptying
 	// every folder, so skip the pass entirely rather than mark everything.
 	// (A source error already aborts above; this covers "succeeded but empty".)
-	if len(entries) == 0 {
+	// Sidecar files do not count: a library of nothing but album.json files
+	// is as suspect as an empty one.
+	if len(media) == 0 {
 		report.EmptyScan = true
-	} else {
-		if err = uc.albums.ClearMissing(ctx, seen); err != nil {
-			return report, fmt.Errorf("SyncUseCase - SyncImages - ClearMissing: %w", err)
-		}
-		marked, merr := uc.albums.MarkMissingExcept(ctx, seen)
-		if merr != nil {
-			return report, fmt.Errorf("SyncUseCase - SyncImages - MarkMissingExcept: %w", merr)
-		}
-		sort.Slice(marked, func(i, j int) bool { return marked[i].Name < marked[j].Name })
-
-		for _, album := range marked {
-			report.MissingAlbums = append(report.MissingAlbums, album.Name)
-
-			// The folder is gone, so its files are as unreachable as the ones
-			// pruned out of a folder that survived: retire them the same way.
-			removed, rerr := uc.images.SoftDeleteByAlbum(ctx, album.ID, uc.sourceName)
-			if rerr != nil {
-				return report, fmt.Errorf("SyncUseCase - SyncImages - SoftDeleteByAlbum %q: %w", album.Name, rerr)
-			}
-			st := &albumSyncStats{albumID: album.ID, vanished: true}
-			st.countRemoved(removed)
-			stats[album.Name] = st
-		}
+	} else if merr := uc.reconcileMissing(ctx, &report, seen, stats); merr != nil {
+		return report, merr
 	}
 
 	if rerr := uc.recordEvents(ctx, &report, stats); rerr != nil {
 		return report, rerr
 	}
-	uc.publish(ctx, &report)
+	uc.publish(ctx, &report, filesUpdated(stats))
 	return report, nil
 }
 
+// reconcileMissing clears the missing flag of the albums seen this run and
+// sets it on the rest, retiring their files.
+func (uc *UseCase) reconcileMissing(ctx context.Context, report *entity.SyncReport, seen []string, stats map[string]*albumSyncStats) error {
+	if err := uc.albums.ClearMissing(ctx, seen); err != nil {
+		return fmt.Errorf("SyncUseCase - SyncImages - ClearMissing: %w", err)
+	}
+	marked, err := uc.albums.MarkMissingExcept(ctx, seen)
+	if err != nil {
+		return fmt.Errorf("SyncUseCase - SyncImages - MarkMissingExcept: %w", err)
+	}
+	sort.Slice(marked, func(i, j int) bool { return marked[i].Name < marked[j].Name })
+
+	for i := range marked {
+		report.MissingAlbums = append(report.MissingAlbums, marked[i].Name)
+
+		st, rerr := uc.retireAlbum(ctx, &marked[i])
+		if rerr != nil {
+			return rerr
+		}
+		stats[marked[i].Name] = st
+	}
+	return nil
+}
+
+// retireAlbum retires the files of an album whose folder is gone: they are
+// as unreachable as the ones pruned out of a folder that survived, so they
+// go the same way.
+func (uc *UseCase) retireAlbum(ctx context.Context, album *entity.Album) (*albumSyncStats, error) {
+	removed, err := uc.images.SoftDeleteByAlbum(ctx, album.ID, uc.sourceName)
+	if err != nil {
+		return nil, fmt.Errorf("SyncUseCase - SyncImages - SoftDeleteByAlbum %q: %w", album.Name, err)
+	}
+	st := &albumSyncStats{albumID: album.ID, vanished: true}
+	st.countRemoved(removed)
+
+	if uc.files != nil {
+		if _, err = uc.files.SoftDeleteNotIn(ctx, album.ID, uc.sourceName, nil); err != nil {
+			return nil, fmt.Errorf("SyncUseCase - SyncImages - retire files of %q: %w", album.Name, err)
+		}
+	}
+	return st, nil
+}
+
+// filesUpdated lists, in album name order, the albums whose sidecar files
+// changed, as the album.updated events that tell a viewer to look again.
+func filesUpdated(stats map[string]*albumSyncStats) []entity.AlbumEventData {
+	var out []entity.AlbumEventData
+	for name, st := range stats {
+		if len(st.filesChanged) > 0 && !st.vanished {
+			out = append(out, entity.AlbumEventData{AlbumID: st.albumID, AlbumName: name, FileNames: st.filesChanged})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AlbumName < out[j].AlbumName })
+	return out
+}
+
 // publish tells webhooks and feeds what this sync changed: one event per
-// album event it recorded, then sync.finished. A sync that changed nothing
-// publishes nothing (run.finished already says it ran). The first import of a
-// library publishes only sync.finished, for the same reason it posts nothing
-// to Discord: a few thousand "new album" events would be noise.
-func (uc *UseCase) publish(ctx context.Context, report *entity.SyncReport) {
+// album event it recorded, an album.updated per album whose sidecar files
+// changed, then sync.finished. A sync that changed nothing publishes nothing
+// (run.finished already says it ran). The first import of a library
+// publishes only sync.finished, for the same reason it posts nothing to
+// Discord: a few thousand "new album" events would be noise.
+func (uc *UseCase) publish(ctx context.Context, report *entity.SyncReport, updated []entity.AlbumEventData) {
 	if uc.publisher == nil {
 		return
 	}
 
-	created, changed := 0, 0
+	uc.publishUpdated(ctx, report, updated)
+	created, changed := 0, len(updated)
 	all := append(append([]entity.SyncEvent{}, report.Events...), report.Notices...)
 
 	for i := range all {
@@ -251,9 +339,21 @@ func (uc *UseCase) publish(ctx context.Context, report *entity.SyncReport) {
 	})
 }
 
+// publishUpdated publishes album.updated for each album whose sidecar files
+// changed, except on a library's first import.
+func (uc *UseCase) publishUpdated(ctx context.Context, report *entity.SyncReport, updated []entity.AlbumEventData) {
+	if report.InitialImport {
+		return
+	}
+	for i := range updated {
+		uc.publisher.Publish(ctx, entity.EventAlbumUpdated, updated[i])
+	}
+}
+
 // groupByFolder buckets a walk's files by their album name, preserving the order
 // the source reported so the run's events stay stable between syncs. Two folders
-// sharing a name still merge into one album; the first one's id wins.
+// sharing a name still merge into one album; the first known folder id wins (a
+// file merged up from a subfolder carries none).
 func groupByFolder(entries []repo.MediaEntry) []*albumGroup {
 	groups := make([]*albumGroup, 0, len(entries))
 	index := make(map[string]*albumGroup, len(entries))
@@ -263,6 +363,9 @@ func groupByFolder(entries []repo.MediaEntry) []*albumGroup {
 			g = &albumGroup{name: entry.ParentFolderName, folderID: entry.ParentFolderID, path: entry.ParentPath}
 			index[entry.ParentFolderName] = g
 			groups = append(groups, g)
+		}
+		if g.folderID == 0 {
+			g.folderID = entry.ParentFolderID
 		}
 		g.entries = append(g.entries, entry)
 	}

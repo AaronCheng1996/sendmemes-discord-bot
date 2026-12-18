@@ -18,8 +18,11 @@ type MediaEntry struct {
 	ParentFolderName string // immediate parent folder name (= album name)
 	ParentFolderID   int64  // source's own id for that folder; 0 when it has none
 	ParentPath       string // that folder's path from the walked root, root name included
-	Kind             string // "image" or "video" (see entity.MediaKind*)
+	Kind             string // "image", "video", or "file" for anything else (see entity.MediaKind*)
 	Size             int64  // file size in bytes (0 when unknown)
+	// Version changes whenever the file's content does, as far as the source
+	// can tell without reading it; "" when it cannot.
+	Version string
 }
 
 // DiscoveredFolder identifies one folder a sync run walked.
@@ -244,6 +247,23 @@ type (
 		SaveDelivery(ctx context.Context, w *entity.Webhook) error
 	}
 
+	// AlbumFilesRepo stores the sidecar files a sync carries with albums.
+	AlbumFilesRepo interface {
+		// ListByAlbum returns an album's files by name, the removed ones too
+		// when withDeleted.
+		ListByAlbum(ctx context.Context, albumID int, withDeleted bool) ([]entity.AlbumFile, error)
+		// Get returns an album's live file by name; found is false without one.
+		Get(ctx context.Context, albumID int, name string) (f entity.AlbumFile, found bool, err error)
+		// Find returns the row for one file of a source, removed or not.
+		Find(ctx context.Context, source string, fileID int64) (f entity.AlbumFile, found bool, err error)
+		// Upsert writes a file keyed by its source and file id, bringing a
+		// removed one back.
+		Upsert(ctx context.Context, f entity.AlbumFile) error
+		// SoftDeleteNotIn retires an album's files from source whose ids are
+		// not in fileIDs, and returns the names of those it retired.
+		SoftDeleteNotIn(ctx context.Context, albumID int, source string, fileIDs []int64) ([]string, error)
+	}
+
 	// APIKeysRepo stores the per-client API keys, by the hash of their secret.
 	APIKeysRepo interface {
 		Create(ctx context.Context, key entity.APIKey, hash string) (entity.APIKey, error)
@@ -381,9 +401,11 @@ type (
 	// client holds its configured folder IDs) so callers never handle source-specific
 	// identifiers.
 	MediaSource interface {
-		// ListMedia walks every configured root and returns all discovered media
-		// files, each carrying its immediate parent folder name as the album
-		// name, plus that folder's source id when the source has one.
+		// ListMedia walks every configured root and returns every file found
+		// inside a folder: pictures and videos, and the rest as kind "file"
+		// for the sync to keep or drop. Each carries its immediate parent
+		// folder name as the album name, plus that folder's source id when the
+		// source has one.
 		ListMedia(ctx context.Context) ([]MediaEntry, error)
 		// ResolveDownloadURL returns a URL suitable for downloading m's file
 		// content. May be temporary/IP-bound depending on the source.
