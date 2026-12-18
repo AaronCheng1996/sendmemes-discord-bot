@@ -93,12 +93,16 @@ const (
 	albumVideoCountExpr = "(SELECT COUNT(*) FROM images i WHERE i.album_id = albums.id AND i.deleted_at IS NULL AND i.kind = 'video')"
 	albumUpdatedAtExpr  = "GREATEST(albums.created_at, COALESCE(" +
 		"(SELECT MAX(i.created_at) FROM images i WHERE i.album_id = albums.id AND i.deleted_at IS NULL), albums.created_at))"
+	// albumFilesUpdatedAtExpr dates the last change to an album's sidecar
+	// files, a retirement included; NULL when it never had any.
+	albumFilesUpdatedAtExpr = "(SELECT MAX(GREATEST(f.updated_at, COALESCE(f.deleted_at, f.updated_at))) " +
+		"FROM album_files f WHERE f.album_id = albums.id)"
 )
 
 // albumListSelectBuilder is the admin list's projection: the album columns plus
 // the two computed ones the dashboard sorts and reports on.
 func albumListSelectBuilder(r *AlbumsRepo) sq.SelectBuilder {
-	cols := append(albumColumns(), albumMediaCountExpr, albumUpdatedAtExpr)
+	cols := append(albumColumns(), albumMediaCountExpr, albumUpdatedAtExpr, albumFilesUpdatedAtExpr)
 	return r.Builder.Select(cols...).From("albums")
 }
 
@@ -111,7 +115,7 @@ func scanAlbumListRow(rows pgx.Rows) (entity.Album, error) {
 		&a.ID, &a.Name, &a.FolderID, &a.SourcePath, &a.HasCover, &a.CoverImageID,
 		&a.SendMode, &a.SendConfigJSON, &lastSentAt, &a.PositiveRating, &missingSince,
 		&a.Display, &attributes,
-		&a.MediaCount, &updatedAt,
+		&a.MediaCount, &updatedAt, &a.FilesUpdatedAt,
 	); err != nil {
 		return entity.Album{}, err
 	}

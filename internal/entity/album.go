@@ -216,4 +216,8 @@ type Album struct {
 	// the admin list query. A send or a rating does not move it — this answers
 	// "what got new pictures recently", which is what the dashboard sorts on.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	// FilesUpdatedAt is when the album's sidecar files last changed, a
+	// retirement included; nil when it never had any. Computed by the list
+	// query, so a viewer can tell when to fetch them again.
+	FilesUpdatedAt *time.Time `json:"files_updated_at,omitempty"`
 }

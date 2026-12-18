@@ -21,4 +21,6 @@ CREATE TABLE IF NOT EXISTS album_files (
     UNIQUE (source, file_id)
 );
 
-CREATE INDEX IF NOT EXISTS album_files_album_idx ON album_files (album_id) WHERE deleted_at IS NULL;
+-- Not partial: the viewer's album list dates each album's files, retired
+-- ones included, so a viewer notices one going away.
+CREATE INDEX IF NOT EXISTS album_files_album_idx ON album_files (album_id);

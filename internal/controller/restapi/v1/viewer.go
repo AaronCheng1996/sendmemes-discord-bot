@@ -227,6 +227,8 @@ func (h *Viewer) albumCard(a *entity.ViewerAlbum) response.ViewerAlbum {
 		Likes:      a.Album.PositiveRating,
 		UpdatedAt:  a.Album.UpdatedAt,
 		NSFW:       a.Album.IsNSFW(),
+
+		FilesUpdatedAt: a.Album.FilesUpdatedAt,
 	}
 	if a.CoverImageID > 0 {
 		card.CoverURL = h.mediaURL(a.CoverImageID, entity.MediaVariantThumb)

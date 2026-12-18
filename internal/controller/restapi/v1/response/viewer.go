@@ -28,7 +28,10 @@ type ViewerAlbum struct {
 	MediaCount int             `json:"media_count"`
 	Likes      int             `json:"likes"`
 	UpdatedAt  *time.Time      `json:"updated_at,omitempty"`
-	CoverURL   string          `json:"cover_url,omitempty"`
+	// FilesUpdatedAt changes whenever the album's sidecar files do; a
+	// viewer that cached the album's detail fetches it again then.
+	FilesUpdatedAt *time.Time `json:"files_updated_at,omitempty"`
+	CoverURL       string     `json:"cover_url,omitempty"`
 	// NSFW is always present: the site treats an album that does not say as
 	// NSFW, so that a bot too old to know the field hides things rather than
 	// showing them to everyone.
