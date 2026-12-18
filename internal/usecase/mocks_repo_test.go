@@ -945,6 +945,105 @@ func (mr *MockRatedMessagesRepoMockRecorder) Track(ctx, messageID, albumID any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Track", reflect.TypeOf((*MockRatedMessagesRepo)(nil).Track), ctx, messageID, albumID)
 }
 
+// MockAPIKeysRepo is a mock of APIKeysRepo interface.
+type MockAPIKeysRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockAPIKeysRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockAPIKeysRepoMockRecorder is the mock recorder for MockAPIKeysRepo.
+type MockAPIKeysRepoMockRecorder struct {
+	mock *MockAPIKeysRepo
+}
+
+// NewMockAPIKeysRepo creates a new mock instance.
+func NewMockAPIKeysRepo(ctrl *gomock.Controller) *MockAPIKeysRepo {
+	mock := &MockAPIKeysRepo{ctrl: ctrl}
+	mock.recorder = &MockAPIKeysRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAPIKeysRepo) EXPECT() *MockAPIKeysRepoMockRecorder {
+	return m.recorder
+}
+
+// Create mocks base method.
+func (m *MockAPIKeysRepo) Create(ctx context.Context, key entity.APIKey, hash string) (entity.APIKey, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Create", ctx, key, hash)
+	ret0, _ := ret[0].(entity.APIKey)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockAPIKeysRepoMockRecorder) Create(ctx, key, hash any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockAPIKeysRepo)(nil).Create), ctx, key, hash)
+}
+
+// FindByHash mocks base method.
+func (m *MockAPIKeysRepo) FindByHash(ctx context.Context, hash string) (entity.APIKey, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindByHash", ctx, hash)
+	ret0, _ := ret[0].(entity.APIKey)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// FindByHash indicates an expected call of FindByHash.
+func (mr *MockAPIKeysRepoMockRecorder) FindByHash(ctx, hash any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindByHash", reflect.TypeOf((*MockAPIKeysRepo)(nil).FindByHash), ctx, hash)
+}
+
+// List mocks base method.
+func (m *MockAPIKeysRepo) List(ctx context.Context) ([]entity.APIKey, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List", ctx)
+	ret0, _ := ret[0].([]entity.APIKey)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// List indicates an expected call of List.
+func (mr *MockAPIKeysRepoMockRecorder) List(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockAPIKeysRepo)(nil).List), ctx)
+}
+
+// Revoke mocks base method.
+func (m *MockAPIKeysRepo) Revoke(ctx context.Context, id int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Revoke", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Revoke indicates an expected call of Revoke.
+func (mr *MockAPIKeysRepoMockRecorder) Revoke(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Revoke", reflect.TypeOf((*MockAPIKeysRepo)(nil).Revoke), ctx, id)
+}
+
+// TouchUsed mocks base method.
+func (m *MockAPIKeysRepo) TouchUsed(ctx context.Context, id int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "TouchUsed", ctx, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// TouchUsed indicates an expected call of TouchUsed.
+func (mr *MockAPIKeysRepoMockRecorder) TouchUsed(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TouchUsed", reflect.TypeOf((*MockAPIKeysRepo)(nil).TouchUsed), ctx, id)
+}
+
 // MockAppSettingsRepo is a mock of AppSettingsRepo interface.
 type MockAppSettingsRepo struct {
 	ctrl     *gomock.Controller

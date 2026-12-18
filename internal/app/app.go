@@ -17,6 +17,7 @@ import (
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/persistent"
 	adminuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/admin"
 	alertsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/alerts"
+	apikeysuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/apikeys"
 	appsettingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/appsettings"
 	cataloguc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/catalog"
 	digestuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/digest"
@@ -136,7 +137,11 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		httpserver.Prefork(cfg.HTTP.UsePreforkMode),
 		httpserver.WriteTimeout(cfg.HTTP.WriteTimeout),
 	)
-	restapi.NewRouter(httpServer.App, cfg, adminUseCase, viewerUseCase, taskRunsUseCase, appSettingsUseCase, alertsUseCase, imageTextUseCase, l)
+	apiKeysUseCase := apikeysuc.New(persistent.NewAPIKeysRepo(pg))
+	restapi.NewRouter(httpServer.App, cfg, &restapi.Deps{
+		Admin: adminUseCase, Viewer: viewerUseCase, Runs: taskRunsUseCase, Settings: appSettingsUseCase,
+		Alerts: alertsUseCase, ImageText: imageTextUseCase, APIKeys: apiKeysUseCase,
+	}, l)
 	httpServer.Start()
 
 	// Waiting signal

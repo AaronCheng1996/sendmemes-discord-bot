@@ -134,6 +134,19 @@ type (
 		Unposted(ctx context.Context, channelID string, filter entity.AlbumPathFilter) ([]entity.Album, error)
 	}
 
+	// APIKeys manages the per-client API keys and checks presented ones.
+	APIKeys interface {
+		// Create makes a key and returns it with its secret, which is shown
+		// this once and never stored.
+		Create(ctx context.Context, name string, scopes []string, actor string) (key entity.APIKey, secret string, err error)
+		List(ctx context.Context) ([]entity.APIKey, error)
+		// Revoke disables a key at once; found is false for an unknown id.
+		Revoke(ctx context.Context, id int64) (found bool, err error)
+		// Authenticate returns the live key a secret belongs to; found is
+		// false for an unknown or revoked secret.
+		Authenticate(ctx context.Context, secret string) (key entity.APIKey, found bool, err error)
+	}
+
 	// Ratings turns reactions on the bot's posts into album ratings.
 	Ratings interface {
 		// Track records that messageID shows albumID, so a reaction on it

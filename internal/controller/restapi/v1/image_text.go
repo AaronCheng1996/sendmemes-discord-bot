@@ -21,13 +21,13 @@ type ImageText struct {
 
 const defaultPendingBatch = 100
 
-// NewImageTextIngestRoutes registers the reader's routes behind the ingest key:
+// NewImageTextIngestRoutes registers the reader's routes, each behind guard:
 // what to read, the picture itself, and where to put the result.
-func NewImageTextIngestRoutes(ingestGroup fiber.Router, t usecase.ImageText, l logger.Interface) {
+func NewImageTextIngestRoutes(v1Group fiber.Router, t usecase.ImageText, guard fiber.Handler, l logger.Interface) {
 	h := &ImageText{t: t, l: l}
-	ingestGroup.Get("/image-text/pending", h.pending)
-	ingestGroup.Get("/image-text/media/:id", h.media)
-	ingestGroup.Put("/image-text/:id", h.save)
+	v1Group.Get("/image-text/pending", guard, h.pending)
+	v1Group.Get("/image-text/media/:id", guard, h.media)
+	v1Group.Put("/image-text/:id", guard, h.save)
 }
 
 // NewImageTextAdminRoutes registers the dashboard's routes.

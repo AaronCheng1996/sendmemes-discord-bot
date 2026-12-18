@@ -217,6 +217,21 @@ type (
 		AlbumFor(ctx context.Context, messageID string) (albumID int, found bool, err error)
 	}
 
+	// APIKeysRepo stores the per-client API keys, by the hash of their secret.
+	APIKeysRepo interface {
+		Create(ctx context.Context, key entity.APIKey, hash string) (entity.APIKey, error)
+		// List returns every key, revoked ones included, newest first.
+		List(ctx context.Context) ([]entity.APIKey, error)
+		// FindByHash returns the key whose secret hashes to hash, revoked or
+		// not; found is false when there is none.
+		FindByHash(ctx context.Context, hash string) (key entity.APIKey, found bool, err error)
+		// Revoke stamps revoked_at; found is false for an unknown id. A key
+		// already revoked keeps its first stamp.
+		Revoke(ctx context.Context, id int64) (found bool, err error)
+		// TouchUsed stamps last_used_at with now.
+		TouchUsed(ctx context.Context, id int64) error
+	}
+
 	// AppSettingsRepo persists global runtime settings (single row).
 	AppSettingsRepo interface {
 		Get(ctx context.Context) (entity.AppSettings, bool, error)

@@ -330,6 +330,27 @@ credential, not read it back. `INGEST_API_KEY` seeds it on first boot and
 remains the fallback while nothing is stored, so an existing deployment keeps
 working and a cleared field does not lock a client out.
 
+#### Per-client API keys
+
+The single ingest key opens both the run log and the OCR queue, and every
+client that holds it holds the same secret. **Settings → API keys** makes one
+key per client instead, each limited to the scopes it calls:
+
+| Scope | Opens |
+|---|---|
+| `runs:write` | `POST /v1/runs`, `PATCH /v1/runs/:id` |
+| `image-text:work` | `/v1/image-text/*`, the OCR worker's queue |
+
+A key is shown once, when it is made (it starts `smk_`); only a hash is stored,
+and the list shows a prefix, the scopes and when it was last used. Revoking one
+takes effect at once. Send it as `X-API-Key`, `X-Ingest-Key` or
+`Authorization: Bearer …`. A known key without the route's scope gets `403`, an
+unknown or revoked one `401`. The single ingest key keeps working beside them
+for everything it always opened, so moving clients over can happen one at a
+time. The same is available through the admin API: `GET /api-keys`,
+`POST /api-keys` (`{"name", "scopes": [...]}`, answered with the secret) and
+`DELETE /api-keys/:id`.
+
 This is not the same thing as the in-memory job list behind the dashboard's
 progress indicator: that one is capped at 50 and forgotten on restart, and it
 exists to show what is running right now. `task_runs` is the durable history.
@@ -929,7 +950,8 @@ gets read, so compare again before taking one. `docker build ./ocr` reads a
 test line with every model and fails if it cannot; that is also what bakes the
 models into the image, so a running container never downloads one.
 
-The worker's side of the API, behind `INGEST_API_KEY`:
+The worker's side of the API, behind `INGEST_API_KEY` or a key with the
+`image-text:work` scope:
 
 | Route | Purpose |
 |---|---|

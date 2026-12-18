@@ -159,3 +159,9 @@ type AlertSettingsPut struct {
 	Enabled   *bool   `json:"enabled"`
 	ChannelID *string `json:"channel_id"`
 }
+
+// APIKeyCreate makes a per-client API key.
+type APIKeyCreate struct {
+	Name   string   `json:"name"`
+	Scopes []string `json:"scopes"`
+}

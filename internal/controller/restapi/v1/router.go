@@ -11,10 +11,11 @@ import (
 // external clients. They live outside the admin group deliberately: a crawler
 // should be able to append run records without holding a key that can rewrite
 // delivery rules.
-func NewIngestRoutes(ingestGroup fiber.Router, runs usecase.TaskRuns, l logger.Interface) {
+// guard is the key check, applied to each route rather than to a group.
+func NewIngestRoutes(v1Group fiber.Router, runs usecase.TaskRuns, guard fiber.Handler, l logger.Interface) {
 	r := &Runs{runs: runs, l: l}
-	ingestGroup.Post("/runs", r.createRun)
-	ingestGroup.Patch("/runs/:id", r.updateRun)
+	v1Group.Post("/runs", guard, r.createRun)
+	v1Group.Patch("/runs/:id", guard, r.updateRun)
 }
 
 // NewAdminRoutes registers admin CRUD routes.

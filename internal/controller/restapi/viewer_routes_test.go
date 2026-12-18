@@ -60,6 +60,20 @@ type fakeSettings struct{ usecase.AppSettings }
 
 func (fakeSettings) GetIngestAPIKey(context.Context) (string, error) { return "ingest-key", nil }
 
+// fakeAPIKeys knows one live key per scope and one revoked key.
+type fakeAPIKeys struct{ usecase.APIKeys }
+
+func (fakeAPIKeys) Authenticate(_ context.Context, secret string) (entity.APIKey, bool, error) {
+	switch secret {
+	case "runs-key":
+		return entity.APIKey{ID: 1, Name: "crawler", Scopes: []entity.APIScope{entity.ScopeRunsWrite}}, true, nil
+	case "ocr-key":
+		return entity.APIKey{ID: 2, Name: "ocr", Scopes: []entity.APIScope{entity.ScopeImageTextWork}}, true, nil
+	default: // unknown or revoked: the use case reports both as not found
+		return entity.APIKey{}, false, nil
+	}
+}
+
 // fakeImageText answers the three routes the key tests below call.
 type fakeImageText struct{ usecase.ImageText }
 
@@ -82,7 +96,7 @@ func viewerTestApp(t *testing.T) *fiber.App {
 	cfg.Admin.APIKey = "admin-key"
 	cfg.Viewer.APIKey = "viewer-key"
 	cfg.Metrics.Enabled = false
-	NewRouter(app, cfg, nil, fakeViewer{}, nil, fakeSettings{}, nil, fakeImageText{}, logger.New("error"))
+	NewRouter(app, cfg, &Deps{Viewer: fakeViewer{}, Settings: fakeSettings{}, ImageText: fakeImageText{}, APIKeys: fakeAPIKeys{}}, logger.New("error"))
 	return app
 }
 
@@ -107,9 +121,8 @@ func do(t *testing.T, app *fiber.App, req *http.Request) result {
 	return result{status: resp.StatusCode, header: resp.Header, body: string(body)}
 }
 
-// The ingest key check is mounted on the bare /v1 prefix, so a viewer route
-// registered after it would demand the ingest key. The viewer key alone must
-// be enough, and nothing else may stand in for it.
+// The viewer key alone must be enough for the viewer, and no other key may
+// stand in for it.
 func TestViewerRoutesNeedOnlyTheViewerKey(t *testing.T) {
 	t.Parallel()
 	app := viewerTestApp(t)
