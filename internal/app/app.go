@@ -98,11 +98,13 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 
 	// Use-Case: images, delivery rules, app settings
 	imagesUseCase := images.New(imagesRepo, albumsRepo, mediaSource, cfg.HTTP.PublicURL)
+	imagesUseCase.SetPublisher(eventsUseCase)
 	rulesUseCase := rulesuc.New(deliveryRulesRepo)
 	taskRunsUseCase := taskrunsuc.New(taskRunsRepo, taskrunsuc.WithObserver(alertsUseCase), taskrunsuc.WithObserver(eventsUseCase))
 	digestUseCase := digestuc.New(digestRepo)
 	catalogUseCase := cataloguc.New(catalogPostsRepo)
 	ratingsUseCase := ratingsuc.New(ratedMessagesRepo, catalogPostsRepo, albumsRepo, appSettingsUseCase)
+	ratingsUseCase.SetPublisher(eventsUseCase)
 
 	// Seed env-derived defaults once (no-op when rows already exist).
 	seedCtx := context.Background()

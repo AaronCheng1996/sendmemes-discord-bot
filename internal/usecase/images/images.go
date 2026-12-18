@@ -10,6 +10,8 @@ import (
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/ratings"
 )
 
 // UseCase handles image queries and URL resolution.
@@ -18,7 +20,11 @@ type UseCase struct {
 	albums    repo.AlbumsRepo
 	source    repo.MediaSource
 	publicURL string // HTTP_PUBLIC_URL, used for local/default images
+	publisher usecase.EventPublisher
 }
+
+// SetPublisher has every like from the viewer published as album.rated.
+func (uc *UseCase) SetPublisher(p usecase.EventPublisher) { uc.publisher = p }
 
 // New creates an images use case.
 func New(r repo.ImagesRepo, albums repo.AlbumsRepo, source repo.MediaSource, publicURL string) *UseCase {
@@ -246,6 +252,7 @@ func (uc *UseCase) IncrAlbumRating(ctx context.Context, albumID int) error {
 	if err := uc.albums.IncrRating(ctx, albumID); err != nil {
 		return fmt.Errorf("ImagesUseCase - IncrAlbumRating: %w", err)
 	}
+	ratings.PublishRated(ctx, uc.publisher, uc.albums, albumID, entity.RatedViaViewer)
 	return nil
 }
 

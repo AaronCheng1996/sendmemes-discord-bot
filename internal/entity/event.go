@@ -22,6 +22,8 @@ const (
 	EventAlbumMissing      EventType = "album.missing"
 	EventAlbumUpdated      EventType = "album.updated"
 	EventAlbumDeleted      EventType = "album.deleted"
+	EventAlbumRated        EventType = "album.rated"
+	EventDeliverySent      EventType = "delivery.sent"
 	EventSyncFinished      EventType = "sync.finished"
 	EventRunFinished       EventType = "run.finished"
 	EventAlertRaised       EventType = "alert.raised"
@@ -48,6 +50,8 @@ func EventTypes() []EventSpec {
 		{Type: EventAlbumMissing, Help: "A sync no longer finds an album's folder", Viewer: true},
 		{Type: EventAlbumUpdated, Help: "An album's settings were changed on the dashboard", Viewer: true},
 		{Type: EventAlbumDeleted, Help: "An album was deleted on the dashboard", Viewer: true},
+		{Type: EventAlbumRated, Help: "Someone rated an album: a counted reaction in Discord, or a like on the viewer"},
+		{Type: EventDeliverySent, Help: "A scheduled post or a digest reached Discord"},
 		{Type: EventSyncFinished, Help: "A sync of the media library finished", Viewer: true},
 		{Type: EventRunFinished, Help: "A task run (a send, a sync, an external client's run) finished"},
 		{Type: EventAlertRaised, Help: "Something failed and an operator alert was raised"},
@@ -131,6 +135,33 @@ type AlbumEventData struct {
 	RemovedVideos int      `json:"removed_videos,omitempty"`
 	PreviousName  string   `json:"previous_name,omitempty"`
 	FileNames     []string `json:"file_names,omitempty"`
+	// Via is where an album.rated came from: RatedViaDiscord or RatedViaViewer.
+	Via string `json:"via,omitempty"`
+}
+
+// Where a rating came from, in album.rated.
+const (
+	RatedViaDiscord = "discord"
+	RatedViaViewer  = "viewer"
+)
+
+// DeliveryEventData is what delivery.sent says about a finished run, or false
+// when the run delivered nothing: it failed, or it is not a kind that posts.
+func DeliveryEventData(run *TaskRun) (map[string]any, bool) {
+	if run.Status != TaskRunSucceeded || (run.Source != TaskRunSourceScheduledSend && run.Source != TaskRunSourceDigest) {
+		return nil, false
+	}
+
+	out := map[string]any{"run_id": run.ID, "source": run.Source, "task": run.Task, "summary": run.Summary}
+
+	// The run detail fields worth carrying over; the rest is bookkeeping.
+	for _, k := range []string{"rule_id", "channel_id", "message_id", "album_id", "album_name", "send_mode"} {
+		if v, ok := run.Detail[k]; ok {
+			out[k] = v
+		}
+	}
+
+	return out, true
 }
 
 // SyncEventType maps a recorded sync event onto the event clients hear.

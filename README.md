@@ -405,8 +405,10 @@ type, a time and a JSON `data` object. Events are kept for 30 days.
 | `album.missing` | A sync no longer finds an album's folder | |
 | `album.updated` | An album's settings changed on the dashboard (one event per album of a batch) | `album_id`, `album_name` |
 | `album.deleted` | An album was deleted on the dashboard | `album_id`, `album_name` |
+| `album.rated` | A reaction that counts as a rating in Discord, or a like on the viewer | `album_id`, `album_name`, `via` (`discord` or `viewer`) |
 | `sync.finished` | A sync changed something (a sync that changed nothing publishes nothing) | `initial_import`, `albums_created`, `albums_changed`, `missing_albums`, `empty_scan` |
 | `run.finished` | Any task run finished: a send, a sync, an external client's run | `run_id`, `source`, `task`, `status`, `summary`, `error`, `started_at`, `finished_at` |
+| `delivery.sent` | A scheduled post or a digest reached Discord (right after its `run.finished`) | `run_id`, `source`, `task`, `summary`, `rule_id`, `channel_id`, `message_id`, and for a post `album_id`, `album_name`, `send_mode` |
 | `alert.raised`, `alert.recovered` | An operator alert went out | `source`, `task`, `summary`, `error`, `at`, `since`, `failures`, `suppressed`, `run_id` |
 | `webhook.ping` | The dashboard's **Test** button | `webhook_id`, `webhook_name` |
 

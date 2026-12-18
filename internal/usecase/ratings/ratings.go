@@ -13,16 +13,20 @@ import (
 
 // UseCase finds the album a post shows and rates it.
 type UseCase struct {
-	messages repo.RatedMessagesRepo
-	catalog  repo.CatalogPostsRepo
-	albums   repo.AlbumsRepo
-	settings usecase.AppSettings
+	messages  repo.RatedMessagesRepo
+	catalog   repo.CatalogPostsRepo
+	albums    repo.AlbumsRepo
+	settings  usecase.AppSettings
+	publisher usecase.EventPublisher
 }
 
 // New creates a ratings use case.
 func New(messages repo.RatedMessagesRepo, catalog repo.CatalogPostsRepo, albums repo.AlbumsRepo, settings usecase.AppSettings) *UseCase {
 	return &UseCase{messages: messages, catalog: catalog, albums: albums, settings: settings}
 }
+
+// SetPublisher has every counted rating published as album.rated.
+func (uc *UseCase) SetPublisher(p usecase.EventPublisher) { uc.publisher = p }
 
 // Track records that messageID shows albumID.
 func (uc *UseCase) Track(ctx context.Context, messageID string, albumID int) error {
@@ -56,6 +60,8 @@ func (uc *UseCase) React(ctx context.Context, r entity.Reaction) (albumID int, c
 		return albumID, false, fmt.Errorf("RatingsUseCase - React - IncrRating: %w", err)
 	}
 
+	PublishRated(ctx, uc.publisher, uc.albums, albumID, entity.RatedViaDiscord)
+
 	return albumID, true, nil
 }
 
@@ -82,4 +88,19 @@ func (uc *UseCase) albumFor(ctx context.Context, channelID, messageID string) (a
 	}
 
 	return post.AlbumID, found, nil
+}
+
+// PublishRated publishes album.rated, naming the album when it can still be
+// read. p may be nil, and then nothing is published.
+func PublishRated(ctx context.Context, p usecase.EventPublisher, albums repo.AlbumsRepo, albumID int, via string) {
+	if p == nil {
+		return
+	}
+
+	data := entity.AlbumEventData{AlbumID: albumID, Via: via}
+	if a, err := albums.GetByID(ctx, albumID); err == nil {
+		data.AlbumName = a.Name
+	}
+
+	p.Publish(ctx, entity.EventAlbumRated, data)
 }

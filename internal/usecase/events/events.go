@@ -123,6 +123,10 @@ func (uc *UseCase) ObserveRun(run *entity.TaskRun) {
 		"started_at":  run.StartedAt,
 		"finished_at": run.FinishedAt,
 	})
+
+	if data, ok := entity.DeliveryEventData(run); ok {
+		uc.Publish(context.Background(), entity.EventDeliverySent, data)
+	}
 }
 
 // Nop publishes nothing: what a use case holds until it is given a real
