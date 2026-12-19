@@ -939,6 +939,10 @@ its own post, with no catalog bookkeeping.
   (the paginated envelope, newest first; `metadata` is always an object) and
   `GET /audit-logs/actions` (`{"actions": [...]}`, the distinct actions
   recorded so far, for the filter)
+- External pages (`GET /ext`, `POST /ext/:name/ticket`) — the pages of
+  `EXT_PAGES` (`{"pages": [{name, title, path}]}`, empty when none), and a
+  one-minute address that opens one in the dashboard; see
+  [Pages of other services](#pages-of-other-services-in-the-dashboard)
 
 List endpoints return a paginated envelope and embed a resolved
 `preview_url` per row so the dashboard can render thumbnails without extra
@@ -1002,6 +1006,7 @@ Highlights:
 | `VIEWER_API_KEY` | Read-only key for sendmemes-web (`/v1/viewer/*`); unset disables it |
 | `WEB_NSFW_FOLDERS`, `WEB_CACHE_THUMB_MB`, `WEB_CACHE_MEDIA_MB`, `WEB_CACHE_WARM`, `WEB_PUSH`, `WEB_PUSH_CONTACT` | sendmemes-web's settings (see [Viewing site](#viewing-site) and `.env.example`) |
 | `HTTP_WRITE_TIMEOUT` | Longest a single response may take to write (default `10m`); sendmemes-web streams videos through the bot |
+| `EXT_PAGES` | Pages of other services the dashboard shows, served through the bot at `/v1/ext/<name>/`: a JSON list of `{name, title, url}` (see [Pages of other services](#pages-of-other-services-in-the-dashboard)) |
 | `TZ` | Time zone the bot reads cron schedules in, and the one digest periods and the `{date}`/`{time}` placeholders are shown in (the compose files default it to `Asia/Taipei`; unset, it is UTC). The image carries its own zone data. Changing it moves every cron rule: `0 20 * * *` means 20:00 in this zone |
 | `DISCORD_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` | Discord bot identity |
 | `DISCORD_CHANNEL_ID`, `DISCORD_SEND_INTERVAL`, `DISCORD_SEND_HISTORY_SIZE` | Seed the default **scheduled** delivery rule (once, when `delivery_rules` is empty) |
@@ -1277,6 +1282,47 @@ location = /healthz { proxy_pass http://127.0.0.1:8090; }
 location /         { proxy_pass http://127.0.0.1:8091; }
 ```
 
+### Pages of other services in the dashboard
+
+A tool of your own with a web page (a review queue, a curation page) can sit
+in the dashboard's navigation without a port or address of its own. List it
+in `EXT_PAGES`, in `.env` as it stands (no quotes around the list):
+
+```ini
+EXT_PAGES=[{"name":"curator","title":"Curator","url":"http://curator:8080"}]
+```
+
+The bot serves it at `/v1/ext/curator/`, passing every request under that
+path to `http://curator:8080/` (a path in `url` is kept as the base), and
+the dashboard shows it in a frame under the page's title. One page gets an
+entry of its own before Settings; several share a "Pages" group. A mistake
+in the list stops the bot at start.
+
+The frame cannot send the admin key, so opening the page asks the bot for a
+ticket (`POST /v1/admin/ext/:name/ticket`, behind the key) that is good for
+one minute. The bot trades it for an HttpOnly cookie scoped to the page's
+path, good for 12 hours, and checks that cookie on every request. Both are
+signed with a key derived from `ADMIN_API_KEY`, so changing the admin key
+ends every session; without an admin key no page opens.
+
+What the service receives:
+
+- The request as the browser sent it, body still encoded, without the bot's
+  session cookie and without any of its credentials (`X-Admin-Key`,
+  `X-API-Key`, `X-Ingest-Key`, `X-Viewer-Key`, `Authorization`). Its own
+  cookies pass through.
+- `X-Forwarded-Prefix: /v1/ext/<name>`, plus `X-Forwarded-Proto`, `-Host` and
+  `-For`. Links in the page should be relative, or built on the prefix. A
+  redirect to an absolute path or to the service's own address is put back
+  under the prefix.
+- The answer is streamed back as it comes, so the page may serve large files.
+  WebSockets are not passed through.
+
+The page runs on the dashboard's origin, so it can do anything the dashboard
+can: list only services you run yourself. If it needs the bot's data, it
+should use a key of its own (an [annotation worker](#annotation-workers)
+key, the viewer key) rather than the admin key.
+
 ## Viewing site
 
 [sendmemes-web](https://github.com/AaronCheng1996/sendmemes-web), in the `web/`
@@ -1321,7 +1367,7 @@ cmd/app                 # main entry point
 config                  # env-driven config
 internal/app            # wiring (Run) and migration init (build tag: migrate)
 internal/controller
-    restapi             # Fiber HTTP router, middleware, v1 handlers
+    restapi             # Fiber HTTP router, middleware, v1 handlers, external pages proxy
     discord             # discordgo bot, scheduler, command handlers
 internal/usecase        # business logic (admin, images, sync, rules, appsettings, ...)
 internal/repo

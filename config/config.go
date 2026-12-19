@@ -19,6 +19,7 @@ type (
 		Admin   Admin
 		Ingest  Ingest
 		Viewer  Viewer
+		Ext     Ext
 		Discord Discord
 		PCloud  PCloud
 		Media   Media
@@ -122,6 +123,14 @@ type (
 	// admin key does.
 	Viewer struct {
 		APIKey string `env:"VIEWER_API_KEY"`
+	}
+
+	// Ext lists pages of other services that the dashboard shows in a frame.
+	// Each is served through the bot at /v1/ext/<name>/, behind the admin
+	// key, so it needs no port or address of its own. A JSON list:
+	// [{"name":"curator","title":"Curator","url":"http://curator:8080"}].
+	Ext struct {
+		Pages ExtPages `env:"EXT_PAGES"`
 	}
 
 	// PCloud holds credentials and settings for the pCloud integration.

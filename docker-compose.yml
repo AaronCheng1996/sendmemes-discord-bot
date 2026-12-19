@@ -28,6 +28,7 @@ x-backend-app-environment: &x-backend-app-environment
   INGEST_API_KEY: "${INGEST_API_KEY}"
   VIEWER_API_KEY: "${VIEWER_API_KEY}"
   HTTP_WRITE_TIMEOUT: "${HTTP_WRITE_TIMEOUT:-10m}"
+  EXT_PAGES: "${EXT_PAGES:-}"
   # Discord
   DISCORD_TOKEN: "${DISCORD_TOKEN}"
   DISCORD_APPLICATION_ID: "${DISCORD_APPLICATION_ID}"

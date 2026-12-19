@@ -18,6 +18,7 @@ needs. The rest are tables in the code, so a new entry is one place to edit.
 | Hear what happens (new albums, syncs, runs, alerts, ratings) | A webhook, or the event feed with an `events:read` key | README, [Events and webhooks](../README.md#events-and-webhooks) |
 | Report a job of your own to the run log and its alerts | `POST /v1/runs` with a `runs:write` key | README, [Logs](../README.md#logs-and-reporting-runs-from-outside) |
 | Add a Discord command another service answers | Settings → Custom commands | README, [Custom commands](../README.md#custom-commands) |
+| Put a page of your own tool into the dashboard | `EXT_PAGES`; the bot serves it at `/v1/ext/<name>/` behind the admin sign-in | README, [Pages of other services](../README.md#pages-of-other-services-in-the-dashboard) |
 | Put your own words into captions | `{attr.KEY}` placeholders, read from album attributes | README, [Placeholders](../README.md#placeholders) |
 | Serve the library from somewhere other than pCloud or a folder | `MEDIA_SOURCE=http` and a JSON index | README, [Media sources](../README.md#media-sources) |
 

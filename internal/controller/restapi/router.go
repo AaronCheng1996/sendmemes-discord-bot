@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/config"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/controller/restapi/extpages"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/controller/restapi/middleware"
 	v1 "github.com/AaronCheng1996/sendmemes-discord-bot/internal/controller/restapi/v1"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
@@ -68,10 +69,13 @@ func NewRouter(app *fiber.App, cfg *config.Config, d *Deps, l logger.Interface) 
 	registerLocalMediaRoute(app, cfg)
 
 	// Routers
+	ext := extpages.New(cfg.Ext.Pages, cfg.Admin.APIKey, l)
+
 	apiV1Group := app.Group("/v1")
 	{
 		adminGroup := apiV1Group.Group("/admin", middleware.AdminAPIKey(cfg.Admin.APIKey))
 		v1.NewAdminRoutes(adminGroup, d.Admin, l)
+		ext.AdminRoutes(adminGroup)
 		v1.NewAlertRoutes(adminGroup, d.Alerts, d.Admin, l)
 		v1.NewImageTextAdminRoutes(adminGroup, d.ImageText, l)
 		if d.APIKeys != nil {
@@ -111,6 +115,10 @@ func NewRouter(app *fiber.App, cfg *config.Config, d *Deps, l logger.Interface) 
 		if d.Annotations != nil {
 			v1.NewAnnotationIngestRoutes(apiV1Group, d.Annotations, scopeGuard(entity.ScopeAnnotationsWork, d), l)
 		}
+
+		// Pages of other services, opened by a ticket from the admin routes
+		// above and checked by their own cookie, not by any key.
+		ext.Routes(apiV1Group)
 	}
 }
 
