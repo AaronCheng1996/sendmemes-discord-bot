@@ -28,6 +28,7 @@ func TestSelectedReady(t *testing.T) {
 		source   string
 		token    string
 		username string
+		index    string
 		want     bool
 		wantErr  bool
 	}{
@@ -40,6 +41,8 @@ func TestSelectedReady(t *testing.T) {
 		{name: "local without credentials", source: "local", want: true},
 		{name: "local, spelled loosely", source: " Local ", want: true},
 		{name: "unknown source", source: "s3", token: "t", wantErr: true},
+		{name: "http without an index", source: "http", want: false},
+		{name: "http with an index", source: "http", index: "https://example.com/index.json", want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -49,6 +52,7 @@ func TestSelectedReady(t *testing.T) {
 			cfg.Media.Source = tt.source
 			cfg.PCloud.AccessToken = tt.token
 			cfg.PCloud.Username = tt.username
+			cfg.Media.HTTPIndexURL = tt.index
 
 			k, err := Selected(cfg)
 			if tt.wantErr {

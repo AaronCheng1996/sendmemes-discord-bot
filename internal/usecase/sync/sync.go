@@ -22,7 +22,7 @@ const (
 // UseCase synchronizes a media source's file tree with the database.
 type UseCase struct {
 	source      repo.MediaSource
-	sourceName  string // entity.MediaSourcePCloud or entity.MediaSourceLocal; stamped on synced images
+	sourceName  string // one of entity.ManagedMediaSources; stamped on synced images
 	albums      repo.AlbumsRepo
 	images      repo.ImagesRepo
 	events      repo.SyncEventsRepo
@@ -65,7 +65,7 @@ func (uc *UseCase) options(ctx context.Context) (entity.AppOptions, error) {
 
 // New creates a new sync use case. defaultMode is the send_mode assigned to
 // albums newly created during a sync (existing albums keep their stored mode).
-// sourceName identifies source (entity.MediaSourcePCloud/MediaSourceLocal) and
+// sourceName identifies source (one of entity.ManagedMediaSources) and
 // is stamped on every synced image's Source field, and used to scope pruning
 // to rows owned by this source.
 func New(source repo.MediaSource, sourceName string, albums repo.AlbumsRepo, images repo.ImagesRepo, events repo.SyncEventsRepo, defaultMode entity.AlbumSendMode) *UseCase {

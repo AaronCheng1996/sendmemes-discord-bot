@@ -14,13 +14,14 @@ import (
 const (
 	MediaSourcePCloud = "pcloud"
 	MediaSourceLocal  = "local"
+	MediaSourceHTTP   = "http"
 )
 
 // ManagedMediaSources lists every label a MediaSource stamps on the images it
 // syncs. The registry in internal/repo/mediasource holds one source per label,
 // and its test fails if a source is missing here.
 func ManagedMediaSources() []string {
-	return []string{MediaSourcePCloud, MediaSourceLocal}
+	return []string{MediaSourcePCloud, MediaSourceLocal, MediaSourceHTTP}
 }
 
 // MediaType is one recognized file extension: what kind of media it is and the

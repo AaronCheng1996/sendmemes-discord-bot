@@ -9,10 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/config"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo"
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/httpsource"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/localfs"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/webapi"
 )
@@ -66,6 +68,15 @@ func kinds() []Kind {
 			Ready: func(*config.Config) bool { return true },
 			Build: func(_ context.Context, cfg *config.Config) (repo.MediaSource, error) {
 				return localfs.New(cfg.Media.LocalRoot, cfg.HTTP.PublicURL), nil
+			},
+		},
+		{
+			Name: entity.MediaSourceHTTP,
+			// Without an index there is nothing to read; with one, the
+			// index answering is the whole check, made by the first sync.
+			Ready: func(cfg *config.Config) bool { return strings.TrimSpace(cfg.Media.HTTPIndexURL) != "" },
+			Build: func(_ context.Context, cfg *config.Config) (repo.MediaSource, error) {
+				return httpsource.New(cfg.Media.HTTPIndexURL, cfg.Media.HTTPToken), nil
 			},
 		},
 	}

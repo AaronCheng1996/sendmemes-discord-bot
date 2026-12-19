@@ -42,10 +42,12 @@ x-backend-app-environment: &x-backend-app-environment
   DISCORD_UPLOAD_LIMIT_MB: "${DISCORD_UPLOAD_LIMIT_MB:-20}"
   FULL_ALBUM_PAGE_THRESHOLD: "${FULL_ALBUM_PAGE_THRESHOLD:-200}"
   FULL_ALBUM_PAGE_SIZE: "${FULL_ALBUM_PAGE_SIZE:-100}"
-  # Media source: "pcloud" (default) or "local" — see the app service's
-  # volumes for how to mount a folder when using "local".
+  # Media source: "pcloud" (default), "local" or "http" — see the app
+  # service's volumes for how to mount a folder when using "local".
   MEDIA_SOURCE: "${MEDIA_SOURCE:-pcloud}"
   MEDIA_LOCAL_ROOT: "${MEDIA_LOCAL_ROOT:-/media}"
+  MEDIA_HTTP_INDEX_URL: "${MEDIA_HTTP_INDEX_URL:-}"
+  MEDIA_HTTP_TOKEN: "${MEDIA_HTTP_TOKEN:-}"
   ALBUM_COVER_NAMES: "${ALBUM_COVER_NAMES:-cover,_cover}"
   # pCloud
   PCLOUD_ACCESS_TOKEN: "${PCLOUD_ACCESS_TOKEN}"

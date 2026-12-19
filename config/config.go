@@ -144,11 +144,16 @@ type (
 
 	// Media selects and configures the MediaSource the bot syncs from.
 	Media struct {
-		// Source is "pcloud" (default, backward compatible) or "local".
+		// Source is "pcloud" (default, backward compatible), "local" or
+		// "http".
 		Source string `env:"MEDIA_SOURCE" envDefault:"pcloud"`
 		// LocalRoot is the directory walked and served when Source is "local"
 		// (e.g. a mounted ./media:/media volume).
 		LocalRoot string `env:"MEDIA_LOCAL_ROOT" envDefault:"/media"`
+		// HTTPIndexURL is the JSON index read when Source is "http", and
+		// HTTPToken the bearer token sent with it (and with nothing else).
+		HTTPIndexURL string `env:"MEDIA_HTTP_INDEX_URL"`
+		HTTPToken    string `env:"MEDIA_HTTP_TOKEN"`
 		// CoverNames are the file names, without extension, that mark an
 		// album's cover image. Matched case-insensitively.
 		CoverNames []string `env:"ALBUM_COVER_NAMES" envDefault:"cover,_cover" envSeparator:","`

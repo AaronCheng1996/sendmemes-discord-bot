@@ -783,6 +783,35 @@ its own post, with no catalog bookkeeping.
   set `MEDIA_SOURCE=local`. Files are served back to Discord/the dashboard via
   a read-only `GET /media/*` route (see below), so `HTTP_PUBLIC_URL` must be
   reachable from wherever the bot's HTTP server is exposed.
+- `http` — reads a JSON index from `MEDIA_HTTP_INDEX_URL`, for a library that
+  lives anywhere else: a static file beside a CDN, a script over S3, a small
+  service in front of a NAS. `MEDIA_HTTP_TOKEN`, when set, is sent as
+  `Authorization: Bearer …` with the index requests and nothing else.
+
+  ```json
+  {
+    "files": [
+      {"path": "Media/Cats/cat1.jpg", "url": "https://cdn.example.com/cats/cat1.jpg",
+       "size": 182344, "version": "\"5f2a…\"", "thumb_url": "https://cdn.example.com/cats/cat1-small.jpg"},
+      {"path": "Media/Cats/album.json", "url": "/files/cats/album.json", "version": "2026-12-19T08:00:00Z"}
+    ],
+    "next": "/index.json?page=2"
+  }
+  ```
+
+  `path` places a file the way a folder tree would: the library root's name,
+  the folders, the file name. The folder holding a file is its album, and a
+  file directly under the root has none and is skipped. `url` is where the
+  bytes come from, absolute or relative to the page that lists it, and it must
+  work without credentials, since Discord uploads are fetched with a plain GET
+  (a signed URL is fine). The rest is optional: `size`; `version`, which
+  changes with the content (an ETag, a modification time) so a sidecar file is
+  read again only when it changes; `id` and `folder_id`, stable identifiers
+  that let a renamed file or folder keep its album; `share_url`, a permanent
+  link for where one must outlive the request (a video too large to upload),
+  `url` by default; and `thumb_url`, a small still for grids, the original by
+  default. `next` links the next page. Every sync reads the whole index again,
+  and an index that cannot be read fails the sync without touching the library.
 
 ### Admin REST API (`/v1/admin/*`, gated by `X-Admin-Key`)
 
@@ -964,8 +993,9 @@ Highlights:
 | `ALBUM_DEFAULT_SEND_MODE` | Default `send_mode` for albums created by sync and admin creates that omit one (`Order`/`Random`/`Single`/`Video`/`Custom`, default `Random`) |
 | `DISCORD_UPLOAD_LIMIT_MB` | Per-message attachment budget, and the floor for it — a server's Boost tier raises it automatically (default `20`; see [Upload budget](#discord-side)) |
 | `FULL_ALBUM_PAGE_THRESHOLD`, `FULL_ALBUM_PAGE_SIZE` | Albums over the threshold post one page at a time behind a button (defaults `200` / `100`; threshold `0` disables paging) |
-| `MEDIA_SOURCE` | `pcloud` (default) or `local` — see [Media sources](#media-sources) |
+| `MEDIA_SOURCE` | `pcloud` (default), `local` or `http` — see [Media sources](#media-sources) |
 | `MEDIA_LOCAL_ROOT` | Directory walked/served when `MEDIA_SOURCE=local` (default `/media`) |
+| `MEDIA_HTTP_INDEX_URL`, `MEDIA_HTTP_TOKEN` | The JSON index read when `MEDIA_SOURCE=http`, and the bearer token sent with it |
 | `ALBUM_COVER_NAMES` | Comma-separated file names, without extension, that mark an album's cover image, any case (default `cover,_cover`) |
 | `PCLOUD_ACCESS_TOKEN` *or* `PCLOUD_USERNAME` + `PCLOUD_PASSWORD` | pCloud authentication (only when `MEDIA_SOURCE=pcloud`). `PCLOUD_TOKEN_TYPE=session` (default, sent as `auth=`) or `oauth` (sent as `access_token=`); pCloud's API does not support 2FA |
 | `CLOUD_MAIN_FOLDER_ID` | Comma-separated pCloud folder IDs holding album subfolders |
@@ -1274,6 +1304,8 @@ internal/repo
     persistent          # PostgreSQL implementations
     webapi              # external APIs (pCloud)
     localfs             # local filesystem MediaSource (MEDIA_SOURCE=local)
+    httpsource          # MediaSource read from a JSON index (MEDIA_SOURCE=http)
+    mediasource         # the registry of source kinds
 internal/entity         # domain types
 migrations              # incremental SQL migrations
 ocr                     # the OCR sidecar (Python, RapidOCR)
