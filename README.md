@@ -259,10 +259,13 @@ file that cannot be applied changes nothing and says why in the album's file
 list. Since the file wins whenever it changes, an album's dashboard edits last
 only until its `album.json` is edited next.
 
-The viewer API lists an album's files and serves each one
-(`GET /v1/viewer/albums/:id/files/:name`), which is how a viewer site's
-plugins read them; the dashboard shows them in the album's settings. A change
-to an album's files publishes `album.updated`.
+The viewer API lists an album's files and serves each one: its kept text
+(`GET /v1/viewer/albums/:id/files/:name`), or its bytes as stored, streamed
+from the media source with `Range` honored (`…/files/:name/raw`), which is how
+a file too large or not text enough to be kept is still read, one range at a
+time if need be. That is how a viewer site's plugins read them; the dashboard
+shows them in the album's settings. A change to an album's files publishes
+`album.updated`.
 
 ### Scoping a rule to part of the library
 
@@ -970,6 +973,7 @@ forwarded, which is what lets a video seek. See
 | `GET /v1/viewer/albums/random` | `{ "id": n }` of a random album |
 | `GET /v1/viewer/albums/:id` | One album with all of its media, cover first, then natural filename order, and its sidecar `files` (`name`, `size`, `updated_at`, `has_content`, `error`) |
 | `GET /v1/viewer/albums/:id/files/:name` | One sidecar file's text, as `application/json` for `.json` and `text/plain` otherwise; `404` when the album has no such file or its content is not kept |
+| `GET /v1/viewer/albums/:id/files/:name/raw` | One sidecar file's bytes, streamed from the media source whatever their size, with `Range` forwarded (`206`, `416`). Served by extension as a media type, `application/json`, `text/plain` for `.txt`, or `application/octet-stream`, never as what the source called it |
 | `POST /v1/viewer/albums/:id/like` | +1 `positive_rating` |
 | `GET /v1/viewer/feed?limit=` | Random files from across the library |
 | `GET /v1/viewer/search?q=&offset=&limit=` | Pictures whose [text](#text-in-pictures-ocr) contains `q`, newest first: `{id, album_id, text}` in the paginated envelope. Case, spaces and full-width forms do not matter, and Traditional finds Simplified |

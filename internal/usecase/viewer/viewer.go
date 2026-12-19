@@ -122,21 +122,56 @@ func (uc *UseCase) GetAlbum(ctx context.Context, id int) (entity.ViewerAlbum, []
 
 // AlbumFile returns one of a browsable album's sidecar files.
 func (uc *UseCase) AlbumFile(ctx context.Context, albumID int, name string) (entity.AlbumFile, error) {
+	_, f, err := uc.albumFile(ctx, albumID, name)
+
+	return f, err
+}
+
+// OpenAlbumFile streams one of a browsable album's sidecar files from the
+// media source. The text AlbumFile returns is kept only for small UTF-8
+// files; this reads any of them, a range at a time when byteRange asks.
+func (uc *UseCase) OpenAlbumFile(ctx context.Context, albumID int, name, byteRange string) (repo.MediaStream, error) {
+	a, f, err := uc.albumFile(ctx, albumID, name)
+	if err != nil {
+		return repo.MediaStream{}, err
+	}
+
+	if !entity.IsManagedMediaSource(f.Source) {
+		return repo.MediaStream{}, entity.ErrViewerNotFound
+	}
+
+	// The sync reads a sidecar file through OpenMedia the same way.
+	stream, err := uc.source.OpenMedia(ctx, entity.Image{
+		FileID:    f.FileID,
+		URL:       f.Name,
+		Source:    f.Source,
+		AlbumID:   a.ID,
+		AlbumName: a.Name,
+	}, entity.MediaVariantOriginal, byteRange)
+	if err != nil {
+		return repo.MediaStream{}, fmt.Errorf("ViewerUseCase - OpenAlbumFile - album %d, %q: %w", albumID, name, err)
+	}
+
+	return stream, nil
+}
+
+// albumFile finds a live sidecar file of an album that is not missing.
+func (uc *UseCase) albumFile(ctx context.Context, albumID int, name string) (entity.Album, entity.AlbumFile, error) {
 	a, err := uc.albums.GetByID(ctx, albumID)
 	if err != nil || a.MissingSince != nil || uc.files == nil {
-		return entity.AlbumFile{}, entity.ErrViewerNotFound
+		return entity.Album{}, entity.AlbumFile{}, entity.ErrViewerNotFound
 	}
 
 	f, found, err := uc.files.Get(ctx, albumID, name)
 	if err != nil {
-		return entity.AlbumFile{}, fmt.Errorf("ViewerUseCase - AlbumFile - files.Get: %w", err)
+		return entity.Album{}, entity.AlbumFile{}, fmt.Errorf("ViewerUseCase - AlbumFile - files.Get: %w", err)
 	}
 
 	if !found {
-		return entity.AlbumFile{}, entity.ErrViewerNotFound
+		return entity.Album{}, entity.AlbumFile{}, entity.ErrViewerNotFound
 	}
 
-	return f, nil
+	return a, f, nil
 }
 
 // RandomAlbum picks a random album from the whole library.

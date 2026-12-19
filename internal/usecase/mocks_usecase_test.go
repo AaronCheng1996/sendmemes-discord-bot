@@ -2175,6 +2175,21 @@ func (mr *MockViewerMockRecorder) ListAlbums(ctx, q, offset, limit any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAlbums", reflect.TypeOf((*MockViewer)(nil).ListAlbums), ctx, q, offset, limit)
 }
 
+// OpenAlbumFile mocks base method.
+func (m *MockViewer) OpenAlbumFile(ctx context.Context, albumID int, name, byteRange string) (repo.MediaStream, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OpenAlbumFile", ctx, albumID, name, byteRange)
+	ret0, _ := ret[0].(repo.MediaStream)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// OpenAlbumFile indicates an expected call of OpenAlbumFile.
+func (mr *MockViewerMockRecorder) OpenAlbumFile(ctx, albumID, name, byteRange any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OpenAlbumFile", reflect.TypeOf((*MockViewer)(nil).OpenAlbumFile), ctx, albumID, name, byteRange)
+}
+
 // OpenMedia mocks base method.
 func (m *MockViewer) OpenMedia(ctx context.Context, imageID int, variant entity.MediaVariant, byteRange string) (repo.MediaStream, error) {
 	m.ctrl.T.Helper()

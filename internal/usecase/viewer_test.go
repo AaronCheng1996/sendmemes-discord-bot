@@ -152,3 +152,55 @@ func TestViewerFeedClampsLimit(t *testing.T) {
 	_, err = uc.Feed(ctx, 0)
 	require.NoError(t, err)
 }
+
+// A sidecar file streams through the media source as the sync reads it: by
+// its source file id, under its album's name, with the range passed on.
+func TestViewerOpenAlbumFileForwardsRange(t *testing.T) {
+	t.Parallel()
+
+	uc, m := viewerUseCase(t)
+	files := NewMockAlbumFilesRepo(gomock.NewController(t))
+	uc.SetAlbumFiles(files)
+
+	ctx := context.Background()
+	m.albums.EXPECT().GetByID(ctx, 4).Return(entity.Album{ID: 4, Name: "Work"}, nil)
+	files.EXPECT().Get(ctx, 4, "cg.images.1.0123456789ab.cgz").
+		Return(entity.AlbumFile{AlbumID: 4, Source: entity.MediaSourcePCloud, FileID: 44, Name: "cg.images.1.0123456789ab.cgz"}, true, nil)
+	m.source.EXPECT().OpenMedia(ctx, entity.Image{
+		FileID: 44, URL: "cg.images.1.0123456789ab.cgz", Source: entity.MediaSourcePCloud, AlbumID: 4, AlbumName: "Work",
+	}, entity.MediaVariantOriginal, "bytes=100-199").Return(repo.MediaStream{Partial: true}, nil)
+
+	got, err := uc.OpenAlbumFile(ctx, 4, "cg.images.1.0123456789ab.cgz", "bytes=100-199")
+	require.NoError(t, err)
+	require.True(t, got.Partial)
+}
+
+// A file of a missing album, an unknown file, and one no source manages all
+// read as not found without reaching the media source.
+func TestViewerOpenAlbumFileRefusesWhatItCannotServe(t *testing.T) {
+	t.Parallel()
+
+	uc, m := viewerUseCase(t)
+	files := NewMockAlbumFilesRepo(gomock.NewController(t))
+	ctx := context.Background()
+
+	m.albums.EXPECT().GetByID(ctx, 3).Return(entity.Album{ID: 3}, nil)
+	_, err := uc.OpenAlbumFile(ctx, 3, "a.bin", "")
+	require.ErrorIs(t, err, entity.ErrViewerNotFound, "no files repo yet")
+
+	uc.SetAlbumFiles(files)
+
+	gone := time.Now()
+	m.albums.EXPECT().GetByID(ctx, 1).Return(entity.Album{ID: 1, MissingSince: &gone}, nil)
+	m.albums.EXPECT().GetByID(ctx, 2).Return(entity.Album{ID: 2}, nil).Times(2)
+	files.EXPECT().Get(ctx, 2, "nope.bin").Return(entity.AlbumFile{}, false, nil)
+	files.EXPECT().Get(ctx, 2, "odd.bin").Return(entity.AlbumFile{Source: "manual", Name: "odd.bin"}, true, nil)
+
+	for _, c := range []struct {
+		album int
+		name  string
+	}{{1, "a.bin"}, {2, "nope.bin"}, {2, "odd.bin"}} {
+		_, err := uc.OpenAlbumFile(ctx, c.album, c.name, "")
+		require.ErrorIs(t, err, entity.ErrViewerNotFound, "%d/%s", c.album, c.name)
+	}
+}

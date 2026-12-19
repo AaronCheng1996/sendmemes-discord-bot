@@ -409,6 +409,10 @@ type (
 		// AlbumFile returns one of a browsable album's sidecar files by name,
 		// content included. entity.ErrViewerNotFound when there is none.
 		AlbumFile(ctx context.Context, albumID int, name string) (entity.AlbumFile, error)
+		// OpenAlbumFile streams one of a browsable album's sidecar files from
+		// the media source, whatever its size or content, forwarding
+		// byteRange. entity.ErrViewerNotFound when there is none.
+		OpenAlbumFile(ctx context.Context, albumID int, name, byteRange string) (repo.MediaStream, error)
 	}
 
 	Admin interface {

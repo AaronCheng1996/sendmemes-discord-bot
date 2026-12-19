@@ -75,6 +75,31 @@ func (fakeViewer) AlbumFile(_ context.Context, albumID int, name string) (entity
 	return entity.AlbumFile{}, entity.ErrViewerNotFound
 }
 
+// rawPack is the ten-byte archive fakeViewer streams.
+const rawPack = "cg.data.cgz"
+
+// OpenAlbumFile has album 1's rawPack, which answers a range, and its
+// page.html.
+func (fakeViewer) OpenAlbumFile(_ context.Context, albumID int, name, byteRange string) (repo.MediaStream, error) {
+	switch {
+	case albumID != 1:
+		return repo.MediaStream{}, entity.ErrViewerNotFound
+	case name == rawPack && byteRange == "bytes=99-":
+		return repo.MediaStream{}, repo.ErrUnsatisfiableRange
+	case name == rawPack && byteRange != "":
+		return repo.MediaStream{
+			Body: io.NopCloser(strings.NewReader("234")), ContentType: "text/html",
+			ContentLength: 3, Partial: true, ContentRange: "bytes 2-4/10", Ranged: true,
+		}, nil
+	case name == rawPack:
+		return repo.MediaStream{Body: io.NopCloser(strings.NewReader("0123456789")), ContentLength: 10, Ranged: true}, nil
+	case name == "page.html":
+		return repo.MediaStream{Body: io.NopCloser(strings.NewReader("<p>")), ContentType: "text/html", ContentLength: 3}, nil
+	}
+
+	return repo.MediaStream{}, entity.ErrViewerNotFound
+}
+
 // fakeAnnotations has one file waiting for every kind.
 type fakeAnnotations struct{ usecase.Annotations }
 
@@ -326,4 +351,52 @@ func TestViewerAlbumFiles(t *testing.T) {
 	} {
 		require.Equal(t, http.StatusNotFound, get(path).status, path)
 	}
+}
+
+// A sidecar file's bytes stream from the source with the range passed on, as
+// a type its name decides rather than whatever the source called it.
+func TestViewerAlbumFileRaw(t *testing.T) {
+	t.Parallel()
+	app := viewerTestApp(t)
+
+	get := func(path, byteRange string) result {
+		req := httptest.NewRequest(http.MethodGet, path, http.NoBody)
+		req.Header.Set("X-Viewer-Key", "viewer-key")
+
+		if byteRange != "" {
+			req.Header.Set("Range", byteRange)
+		}
+
+		return do(t, app, req)
+	}
+
+	res := get("/v1/viewer/albums/1/files/cg.data.cgz/raw", "")
+	require.Equal(t, http.StatusOK, res.status, res.body)
+	require.Equal(t, "0123456789", res.body)
+	require.Equal(t, "application/octet-stream", res.header.Get("Content-Type"))
+	require.Equal(t, "bytes", res.header.Get("Accept-Ranges"))
+	require.Equal(t, "nosniff", res.header.Get("X-Content-Type-Options"))
+
+	res = get("/v1/viewer/albums/1/files/cg.data.cgz/raw", "bytes=2-4")
+	require.Equal(t, http.StatusPartialContent, res.status, res.body)
+	require.Equal(t, "234", res.body)
+	require.Equal(t, "bytes 2-4/10", res.header.Get("Content-Range"))
+	require.Equal(t, "application/octet-stream", res.header.Get("Content-Type"))
+
+	require.Equal(t, http.StatusRequestedRangeNotSatisfiable, get("/v1/viewer/albums/1/files/cg.data.cgz/raw", "bytes=99-").status)
+
+	res = get("/v1/viewer/albums/1/files/page.html/raw", "")
+	require.Equal(t, http.StatusOK, res.status, res.body)
+	require.Equal(t, "application/octet-stream", res.header.Get("Content-Type"))
+	require.Empty(t, res.header.Get("Accept-Ranges"))
+
+	for _, path := range []string{
+		"/v1/viewer/albums/1/files/nope.cgz/raw",
+		"/v1/viewer/albums/2/files/cg.data.cgz/raw",
+	} {
+		require.Equal(t, http.StatusNotFound, get(path, "").status, path)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/viewer/albums/1/files/cg.data.cgz/raw", http.NoBody)
+	require.Equal(t, http.StatusUnauthorized, do(t, app, req).status)
 }

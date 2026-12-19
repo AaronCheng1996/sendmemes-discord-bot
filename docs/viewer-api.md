@@ -21,7 +21,9 @@ sendmemes-web.
   (originals) or `getthumblink` (512px stills), caches both for 50 minutes, and
   streams the bytes on a client with no overall timeout, forwarding `Range`. The
   local source opens the file and honors single byte ranges itself.
-- `usecase/viewer`: list, get, random, feed and like, plus `Signer`.
+- `usecase/viewer`: list, get, random, feed and like, plus `Signer`. Sidecar
+  files are served from their kept text (`AlbumFile`) or streamed from the
+  media source as the sync reads them (`OpenAlbumFile`), ranges included.
 - `controller/restapi/v1/viewer.go`: the routes. Responses are their own DTOs
   (`response/viewer.go`).
 

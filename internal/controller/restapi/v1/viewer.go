@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 
@@ -47,6 +48,7 @@ func NewViewerRoutes(group fiber.Router, v usecase.Viewer, l logger.Interface) {
 	group.Get("/albums/:id", h.getAlbum)
 	group.Post("/albums/:id/like", h.likeAlbum)
 	group.Get("/albums/:id/files/:name", h.albumFile)
+	group.Get("/albums/:id/files/:name/raw", h.albumFileRaw)
 	group.Get("/feed", h.feed)
 }
 
@@ -136,6 +138,75 @@ func sidecarContentType(name string) string {
 	return fiber.MIMETextPlainCharsetUTF8
 }
 
+// albumFileRaw streams one sidecar file's bytes from the media source, so a
+// file too large or not text enough to be kept can still be read. Range is
+// forwarded, which is what lets a client read one entry of a large archive
+// without fetching the rest.
+func (h *Viewer) albumFileRaw(ctx *fiber.Ctx) error {
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return errorResponse(ctx, http.StatusBadRequest, "invalid id")
+	}
+
+	name, err := url.PathUnescape(ctx.Params("name"))
+	if err != nil || name == "" {
+		return errorResponse(ctx, http.StatusBadRequest, "invalid file name")
+	}
+
+	stream, err := h.v.OpenAlbumFile(ctx.UserContext(), id, name, ctx.Get(fiber.HeaderRange))
+	switch {
+	case errors.Is(err, repo.ErrUnsatisfiableRange):
+		return ctx.SendStatus(http.StatusRequestedRangeNotSatisfiable)
+	case errors.Is(err, entity.ErrViewerNotFound):
+		return errorResponse(ctx, http.StatusNotFound, "not found")
+	case err != nil:
+		h.l.Error(err, "restapi - v1 - viewer albumFileRaw")
+
+		return errorResponse(ctx, http.StatusBadGateway, "the file could not be read")
+	}
+
+	ctx.Set(fiber.HeaderXContentTypeOptions, "nosniff")
+	ctx.Set(fiber.HeaderCacheControl, "private, no-cache")
+
+	return sendStream(ctx, &stream, rawFileContentType(name))
+}
+
+// rawFileContentType is what a sidecar file's bytes are served as: a media
+// type by its extension, JSON or text for the kinds the site reads as such,
+// and anything else as opaque bytes. What the source says is not used, as a
+// file server may call anything text/html.
+func rawFileContentType(name string) string {
+	if t := entity.ContentTypeOf(name); t != "application/octet-stream" {
+		return t
+	}
+
+	switch strings.ToLower(path.Ext(name)) {
+	case ".json":
+		return fiber.MIMEApplicationJSONCharsetUTF8
+	case ".txt":
+		return fiber.MIMETextPlainCharsetUTF8
+	}
+
+	return fiber.MIMEOctetStream
+}
+
+// sendStream writes out a stream from the media source as contentType,
+// passing on whether it answers a range.
+func sendStream(ctx *fiber.Ctx, stream *repo.MediaStream, contentType string) error {
+	ctx.Set(fiber.HeaderContentType, contentType)
+
+	if stream.Ranged {
+		ctx.Set(fiber.HeaderAcceptRanges, "bytes")
+	}
+
+	if stream.Partial {
+		ctx.Status(http.StatusPartialContent)
+		ctx.Set(fiber.HeaderContentRange, stream.ContentRange)
+	}
+	// fasthttp closes the body once it has been written out.
+	return ctx.SendStream(stream.Body, int(stream.ContentLength))
+}
+
 func (h *Viewer) randomAlbum(ctx *fiber.Ctx) error {
 	a, err := h.v.RandomAlbum(ctx.UserContext())
 	if err != nil {
@@ -195,17 +266,9 @@ func (h *Viewer) media(ctx *fiber.Ctx) error {
 		return ctx.SendStatus(http.StatusBadGateway)
 	}
 
-	ctx.Set(fiber.HeaderContentType, stream.ContentType)
 	ctx.Set(fiber.HeaderCacheControl, mediaCacheControl)
-	if stream.Ranged {
-		ctx.Set(fiber.HeaderAcceptRanges, "bytes")
-	}
-	if stream.Partial {
-		ctx.Status(http.StatusPartialContent)
-		ctx.Set(fiber.HeaderContentRange, stream.ContentRange)
-	}
-	// fasthttp closes the body once it has been written out.
-	return ctx.SendStream(stream.Body, int(stream.ContentLength))
+
+	return sendStream(ctx, &stream, stream.ContentType)
 }
 
 func (h *Viewer) viewerError(ctx *fiber.Ctx, err error, op string) error {
