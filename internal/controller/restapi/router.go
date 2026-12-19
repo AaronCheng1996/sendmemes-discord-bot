@@ -30,6 +30,8 @@ type Deps struct {
 	// leaves those routes out.
 	Events   usecase.Events
 	Webhooks usecase.Webhooks
+	// Annotations serves annotation workers; nil leaves those routes out.
+	Annotations usecase.Annotations
 }
 
 // NewRouter -.
@@ -75,6 +77,9 @@ func NewRouter(app *fiber.App, cfg *config.Config, d *Deps, l logger.Interface) 
 		if d.Webhooks != nil {
 			v1.NewWebhookRoutes(adminGroup, d.Webhooks, d.Admin, l)
 		}
+		if d.Annotations != nil {
+			v1.NewAnnotationAdminRoutes(adminGroup, d.Annotations, l)
+		}
 
 		viewerGroup := apiV1Group.Group("/viewer")
 		v1.NewViewerMediaRoute(viewerGroup, d.Viewer, l) // signed URLs, no key
@@ -83,6 +88,9 @@ func NewRouter(app *fiber.App, cfg *config.Config, d *Deps, l logger.Interface) 
 		v1.NewImageTextViewerRoutes(viewerKeyed, d.ImageText, l)
 		if d.Events != nil {
 			v1.NewViewerEventRoute(viewerKeyed, d.Events, l)
+		}
+		if d.Annotations != nil {
+			v1.NewAnnotationViewerRoutes(viewerKeyed, d.Annotations, l)
 		}
 
 		// External clients: each route takes a key carrying its scope, or the
@@ -93,6 +101,9 @@ func NewRouter(app *fiber.App, cfg *config.Config, d *Deps, l logger.Interface) 
 		v1.NewImageTextIngestRoutes(apiV1Group, d.ImageText, scopeGuard(entity.ScopeImageTextWork, d), l)
 		if d.Events != nil {
 			v1.NewEventFeedRoute(apiV1Group, d.Events, scopeGuard(entity.ScopeEventsRead, d), l)
+		}
+		if d.Annotations != nil {
+			v1.NewAnnotationIngestRoutes(apiV1Group, d.Annotations, scopeGuard(entity.ScopeAnnotationsWork, d), l)
 		}
 	}
 }

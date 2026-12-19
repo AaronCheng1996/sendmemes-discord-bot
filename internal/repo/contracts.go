@@ -247,6 +247,26 @@ type (
 		SaveDelivery(ctx context.Context, w *entity.Webhook) error
 	}
 
+	// AnnotationsRepo stores what annotation workers found on files.
+	AnnotationsRepo interface {
+		// Pending returns up to limit live files of the given media kinds
+		// with no annotation of kind yet (or a failed one with attempts
+		// left), newest first, and how many wait in all.
+		Pending(ctx context.Context, kind string, mediaKinds []string, limit int) ([]entity.PendingAnnotation, int, error)
+		// Save writes a worker's result; a failure counts one more attempt.
+		Save(ctx context.Context, a *entity.Annotation) error
+		// ListByImage returns every annotation of one file.
+		ListByImage(ctx context.Context, imageID int) ([]entity.Annotation, error)
+		// ListByAlbum returns the done annotations of kind on an album's live
+		// files; every kind when kind is empty.
+		ListByAlbum(ctx context.Context, albumID int, kind string) ([]entity.Annotation, error)
+		// Kinds reports, per kind, how many files are done and failed.
+		Kinds(ctx context.Context) ([]entity.AnnotationKindStatus, error)
+		// Reset drops the annotations of kind, or only its failed ones, so
+		// workers go over those files again.
+		Reset(ctx context.Context, kind string, failedOnly bool) (int64, error)
+	}
+
 	// AlbumFilesRepo stores the sidecar files a sync carries with albums.
 	AlbumFilesRepo interface {
 		// ListByAlbum returns an album's files by name, the removed ones too

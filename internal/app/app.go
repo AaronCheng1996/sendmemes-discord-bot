@@ -17,6 +17,7 @@ import (
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/repo/persistent"
 	adminuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/admin"
 	alertsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/alerts"
+	annotationsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/annotations"
 	apikeysuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/apikeys"
 	appsettingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/appsettings"
 	cataloguc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/catalog"
@@ -142,6 +143,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		vieweruc.NewSigner(cfg.Viewer.APIKey, vieweruc.DefaultMediaURLWindow))
 	viewerUseCase.SetAlbumFiles(albumFilesRepo)
 	imageTextUseCase := imagetextuc.New(imageTextsRepo, imagesRepo, mediaSource, taskRunsRepo, adminAuditRepo)
+	annotationsUseCase := annotationsuc.New(persistent.NewAnnotationsRepo(pg), imagesRepo, mediaSource, adminAuditRepo)
 	adminUseCase := adminuc.New(albumsRepo, imagesRepo, imagesUseCase, rulesUseCase, appSettingsUseCase, adminAuditRepo, syncEventsRepo, taskRunsUseCase, systemRepo, statsRepo, discordBot, jobsManager, defaultSendMode,
 		adminuc.WithAlerts(alertsUseCase), adminuc.WithCatalog(catalogUseCase), adminuc.WithPublisher(eventsUseCase),
 		adminuc.WithAlbumFiles(albumFilesRepo))
@@ -166,7 +168,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	restapi.NewRouter(httpServer.App, cfg, &restapi.Deps{
 		Admin: adminUseCase, Viewer: viewerUseCase, Runs: taskRunsUseCase, Settings: appSettingsUseCase,
 		Alerts: alertsUseCase, ImageText: imageTextUseCase, APIKeys: apiKeysUseCase,
-		Events: eventsUseCase, Webhooks: webhooksUseCase,
+		Events: eventsUseCase, Webhooks: webhooksUseCase, Annotations: annotationsUseCase,
 	}, l)
 	httpServer.Start()
 

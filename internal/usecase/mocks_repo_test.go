@@ -1143,6 +1143,120 @@ func (mr *MockWebhooksRepoMockRecorder) Update(ctx, w any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockWebhooksRepo)(nil).Update), ctx, w)
 }
 
+// MockAnnotationsRepo is a mock of AnnotationsRepo interface.
+type MockAnnotationsRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockAnnotationsRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockAnnotationsRepoMockRecorder is the mock recorder for MockAnnotationsRepo.
+type MockAnnotationsRepoMockRecorder struct {
+	mock *MockAnnotationsRepo
+}
+
+// NewMockAnnotationsRepo creates a new mock instance.
+func NewMockAnnotationsRepo(ctrl *gomock.Controller) *MockAnnotationsRepo {
+	mock := &MockAnnotationsRepo{ctrl: ctrl}
+	mock.recorder = &MockAnnotationsRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAnnotationsRepo) EXPECT() *MockAnnotationsRepoMockRecorder {
+	return m.recorder
+}
+
+// Kinds mocks base method.
+func (m *MockAnnotationsRepo) Kinds(ctx context.Context) ([]entity.AnnotationKindStatus, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Kinds", ctx)
+	ret0, _ := ret[0].([]entity.AnnotationKindStatus)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Kinds indicates an expected call of Kinds.
+func (mr *MockAnnotationsRepoMockRecorder) Kinds(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Kinds", reflect.TypeOf((*MockAnnotationsRepo)(nil).Kinds), ctx)
+}
+
+// ListByAlbum mocks base method.
+func (m *MockAnnotationsRepo) ListByAlbum(ctx context.Context, albumID int, kind string) ([]entity.Annotation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByAlbum", ctx, albumID, kind)
+	ret0, _ := ret[0].([]entity.Annotation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByAlbum indicates an expected call of ListByAlbum.
+func (mr *MockAnnotationsRepoMockRecorder) ListByAlbum(ctx, albumID, kind any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByAlbum", reflect.TypeOf((*MockAnnotationsRepo)(nil).ListByAlbum), ctx, albumID, kind)
+}
+
+// ListByImage mocks base method.
+func (m *MockAnnotationsRepo) ListByImage(ctx context.Context, imageID int) ([]entity.Annotation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByImage", ctx, imageID)
+	ret0, _ := ret[0].([]entity.Annotation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByImage indicates an expected call of ListByImage.
+func (mr *MockAnnotationsRepoMockRecorder) ListByImage(ctx, imageID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByImage", reflect.TypeOf((*MockAnnotationsRepo)(nil).ListByImage), ctx, imageID)
+}
+
+// Pending mocks base method.
+func (m *MockAnnotationsRepo) Pending(ctx context.Context, kind string, mediaKinds []string, limit int) ([]entity.PendingAnnotation, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Pending", ctx, kind, mediaKinds, limit)
+	ret0, _ := ret[0].([]entity.PendingAnnotation)
+	ret1, _ := ret[1].(int)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Pending indicates an expected call of Pending.
+func (mr *MockAnnotationsRepoMockRecorder) Pending(ctx, kind, mediaKinds, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Pending", reflect.TypeOf((*MockAnnotationsRepo)(nil).Pending), ctx, kind, mediaKinds, limit)
+}
+
+// Reset mocks base method.
+func (m *MockAnnotationsRepo) Reset(ctx context.Context, kind string, failedOnly bool) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Reset", ctx, kind, failedOnly)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Reset indicates an expected call of Reset.
+func (mr *MockAnnotationsRepoMockRecorder) Reset(ctx, kind, failedOnly any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reset", reflect.TypeOf((*MockAnnotationsRepo)(nil).Reset), ctx, kind, failedOnly)
+}
+
+// Save mocks base method.
+func (m *MockAnnotationsRepo) Save(ctx context.Context, a *entity.Annotation) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Save", ctx, a)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Save indicates an expected call of Save.
+func (mr *MockAnnotationsRepoMockRecorder) Save(ctx, a any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Save", reflect.TypeOf((*MockAnnotationsRepo)(nil).Save), ctx, a)
+}
+
 // MockAlbumFilesRepo is a mock of AlbumFilesRepo interface.
 type MockAlbumFilesRepo struct {
 	ctrl     *gomock.Controller

@@ -316,6 +316,27 @@ type (
 		Search(ctx context.Context, query string, offset, limit int) ([]entity.ImageTextHit, int, error)
 	}
 
+	// Annotations hands files to annotation workers and keeps what they find.
+	Annotations interface {
+		// Pending returns the next files for a worker of kind, of media
+		// "image" (the default), "video" or "all", and how many wait in all.
+		Pending(ctx context.Context, kind, media string, limit int) ([]entity.PendingAnnotation, int, error)
+		// OpenMedia streams a file's original for a worker.
+		OpenMedia(ctx context.Context, imageID int) (repo.MediaStream, error)
+		// Save stores a worker's result for one file.
+		Save(ctx context.Context, imageID int, a *entity.Annotation) error
+		// Kinds reports how far each kind has got.
+		Kinds(ctx context.Context) ([]entity.AnnotationKindStatus, error)
+		// ForImage returns every annotation of one file.
+		ForImage(ctx context.Context, imageID int) ([]entity.Annotation, error)
+		// ForAlbum returns the done annotations of kind on an album's files;
+		// every kind when kind is empty.
+		ForAlbum(ctx context.Context, albumID int, kind string) ([]entity.Annotation, error)
+		// Reset has the workers of kind go over its failed files again, or
+		// every file.
+		Reset(ctx context.Context, actor, kind string, failedOnly bool) (int64, error)
+	}
+
 	// TaskRuns records and reads the durable run log. Writes come from this
 	// process (scheduled sends, syncs) and from ingest clients such as the
 	// crawler; reads back the admin dashboard's System log page.

@@ -75,6 +75,17 @@ func (fakeViewer) AlbumFile(_ context.Context, albumID int, name string) (entity
 	return entity.AlbumFile{}, entity.ErrViewerNotFound
 }
 
+// fakeAnnotations has one file waiting for every kind.
+type fakeAnnotations struct{ usecase.Annotations }
+
+func (fakeAnnotations) Pending(_ context.Context, kind, _ string, _ int) ([]entity.PendingAnnotation, int, error) {
+	return []entity.PendingAnnotation{{ImageID: 7, Name: kind + ".png"}}, 1, nil
+}
+
+func (fakeAnnotations) ForAlbum(context.Context, int, string) ([]entity.Annotation, error) {
+	return []entity.Annotation{{ImageID: 7, Kind: "tags", Data: []byte(`{"tags":["cat"]}`)}}, nil
+}
+
 // fakeSettings supplies the ingest key NewRouter resolves per request.
 type fakeSettings struct{ usecase.AppSettings }
 
@@ -91,6 +102,8 @@ func (fakeAPIKeys) Authenticate(_ context.Context, secret string) (entity.APIKey
 		return entity.APIKey{ID: 2, Name: "ocr", Scopes: []entity.APIScope{entity.ScopeImageTextWork}}, true, nil
 	case "events-key":
 		return entity.APIKey{ID: 3, Name: "plugin", Scopes: []entity.APIScope{entity.ScopeEventsRead}}, true, nil
+	case "tags-key":
+		return entity.APIKey{ID: 4, Name: "tagger", Scopes: []entity.APIScope{entity.ScopeAnnotationsWork}}, true, nil
 	default: // unknown or revoked: the use case reports both as not found
 		return entity.APIKey{}, false, nil
 	}
@@ -135,7 +148,10 @@ func viewerTestApp(t *testing.T) *fiber.App {
 	cfg.Admin.APIKey = "admin-key"
 	cfg.Viewer.APIKey = "viewer-key"
 	cfg.Metrics.Enabled = false
-	NewRouter(app, cfg, &Deps{Viewer: fakeViewer{}, Settings: fakeSettings{}, ImageText: fakeImageText{}, APIKeys: fakeAPIKeys{}, Events: fakeEvents{}}, logger.New("error"))
+	NewRouter(app, cfg, &Deps{
+		Viewer: fakeViewer{}, Settings: fakeSettings{}, ImageText: fakeImageText{}, APIKeys: fakeAPIKeys{}, Events: fakeEvents{},
+		Annotations: fakeAnnotations{},
+	}, logger.New("error"))
 	return app
 }
 

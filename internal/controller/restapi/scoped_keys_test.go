@@ -28,6 +28,13 @@ func TestScopedKeys(t *testing.T) {
 		{"pending with the ocr key as X-Ingest-Key", "/v1/image-text/pending", "X-Ingest-Key", "ocr-key", http.StatusOK},
 		{"pending with the ocr key as Bearer", "/v1/image-text/pending", "Authorization", "Bearer ocr-key", http.StatusOK},
 		{"pending with the viewer key", "/v1/image-text/pending", "X-API-Key", "viewer-key", http.StatusUnauthorized},
+		// Annotation workers take their own scope; the single ingest key,
+		// which predates them, does not open their routes.
+		{"annotations with the tags key", "/v1/annotations/tags/pending", "X-API-Key", "tags-key", http.StatusOK},
+		{"annotations with the ocr key", "/v1/annotations/tags/pending", "X-API-Key", "ocr-key", http.StatusForbidden},
+		{"annotations with the ingest key", "/v1/annotations/tags/pending", "X-API-Key", "ingest-key", http.StatusUnauthorized},
+		{"an album's annotations with the viewer key", "/v1/viewer/albums/1/annotations", "X-Viewer-Key", "viewer-key", http.StatusOK},
+		{"an album's annotations with the tags key", "/v1/viewer/albums/1/annotations", "X-API-Key", "tags-key", http.StatusUnauthorized},
 	}
 
 	for _, c := range cases {

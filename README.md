@@ -382,6 +382,7 @@ key per client instead, each limited to the scopes it calls:
 | `runs:write` | `POST /v1/runs`, `PATCH /v1/runs/:id` |
 | `image-text:work` | `/v1/image-text/*`, the OCR worker's queue |
 | `events:read` | `GET /v1/events`, the [event feed](#events-and-webhooks) |
+| `annotations:work` | `/v1/annotations/*`, an [annotation worker](#annotation-workers)'s queue |
 
 A key is shown once, when it is made (it starts `smk_`); only a hash is stored,
 and the list shows a prefix, the scopes and when it was last used. Revoking one
@@ -1078,6 +1079,56 @@ The worker's side of the API, behind `INGEST_API_KEY` or a key with the
 | `GET /v1/image-text/pending?limit=100` | `{items: [{image_id, name}], remaining}`: pictures never read, or failed fewer than three times, newest first. Videos, deleted files and missing albums are left out |
 | `GET /v1/image-text/media/:id` | The original file, streamed through the bot; `502` when the media source could not deliver it |
 | `PUT /v1/image-text/:id` | `{status, text, text_hant, engine, error}` with `status` `done` or `failed`; returns `{saved}`, which is false for a picture whose text was corrected by hand |
+
+## Annotation workers
+
+OCR is one case of a general pattern: a worker outside the bot looks at each
+file and reports what it found. Any number of workers can do the same for
+their own *kind* of annotation (`tags`, `nsfw`, `characters`, a translation)
+through `/v1/annotations/<kind>/*`, behind a key with the `annotations:work`
+scope (Settings → API keys). The single ingest key does not open these
+routes.
+
+A kind is any id of lower-case letters, digits, `.`, `_` and `-`; the first
+result saved under it creates it. The bot stores each result's `data`, a JSON
+object of the worker's own design, and never reads it. What it does with a
+result:
+
+- `text`, when the worker sets it, is searched by the viewer's text search
+  together with the text read off pictures, so tags typed into the search box
+  find their pictures.
+- The viewer API lists an album's results (`GET
+  /v1/viewer/albums/:id/annotations?kind=tags`), which is how the viewer
+  site's plugins read them.
+- The dashboard shows each kind's progress and can have the workers start a
+  kind over (Settings → Annotations).
+
+| Route | Purpose |
+|---|---|
+| `GET /v1/annotations/:kind/pending?limit=100&media=image` | `{items: [{image_id, album_id, album_name, name, media_kind, size}], remaining}`: files with no result of this kind, or failed fewer than three times, newest first. `media` is `image` (default), `video` or `all` |
+| `GET /v1/annotations/media/:id` | The original file, streamed through the bot |
+| `PUT /v1/annotations/:kind/:id` | `{status, data, text, worker, error}` with `status` `done` or `failed`; `data` is a JSON object up to 64 KiB, `text` up to 8000 characters. Returns the stored result |
+
+A worker's loop, in full:
+
+```python
+while True:
+    batch = get(f"/v1/annotations/tags/pending?limit=50").json()["items"]
+    if not batch:
+        sleep(600); continue
+    for f in batch:
+        body = get(f"/v1/annotations/media/{f['image_id']}").content
+        try:
+            tags = tag(body)
+            put(f"/v1/annotations/tags/{f['image_id']}",
+                json={"status": "done", "data": {"tags": tags}, "text": " ".join(tags), "worker": "tagger-1"})
+        except Exception as e:
+            put(f"/v1/annotations/tags/{f['image_id']}", json={"status": "failed", "error": str(e)})
+```
+
+The admin side: `GET /v1/admin/annotations` (each kind's done, failed and
+given-up counts), `POST /v1/admin/annotations/:kind/reset` with `{"scope":
+"failed"}` (default) or `"all"`, and `GET /v1/admin/images/:id/annotations`.
 
 ## Database migrations
 

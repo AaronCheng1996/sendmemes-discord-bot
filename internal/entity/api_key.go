@@ -24,6 +24,8 @@ const (
 	ScopeImageTextWork APIScope = "image-text:work"
 	// ScopeEventsRead polls the event feed: GET /v1/events.
 	ScopeEventsRead APIScope = "events:read"
+	// ScopeAnnotationsWork works an annotation queue: /v1/annotations/*.
+	ScopeAnnotationsWork APIScope = "annotations:work"
 )
 
 // APIScopeSpec describes a scope for the dashboard.
@@ -38,6 +40,7 @@ func APIScopes() []APIScopeSpec {
 		{Scope: ScopeRunsWrite, Help: "Report task runs to the run log (POST/PATCH /v1/runs)"},
 		{Scope: ScopeImageTextWork, Help: "Work the OCR queue: fetch pending pictures, save their text (/v1/image-text/*)"},
 		{Scope: ScopeEventsRead, Help: "Poll the event feed (GET /v1/events)"},
+		{Scope: ScopeAnnotationsWork, Help: "Work an annotation queue: fetch pending files, save what was found on them (/v1/annotations/*)"},
 	}
 }
 

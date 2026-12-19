@@ -235,11 +235,16 @@ func (r *ImageTextsRepo) Search(ctx context.Context, normalizedQuery string, off
 		offset = 0
 	}
 
-	where := `WHERE t.status = 'done' AND t.search_text LIKE $1 AND i.album_id IS NOT NULL AND ` + readableImage
-	from := `FROM image_texts t JOIN ` + readableImages + ` ON i.id = t.image_id `
+	// What annotation workers wrote is searchable too. A picture matched by
+	// both answers once, with the text read off it.
+	matches := `(SELECT image_id, text, 0 AS pri FROM image_texts WHERE status = 'done' AND search_text LIKE $1
+		UNION ALL
+		SELECT image_id, text, 1 FROM image_annotations WHERE status = 'done' AND search_text LIKE $1) t`
+	where := `WHERE i.album_id IS NOT NULL AND ` + readableImage
+	from := `FROM ` + matches + ` JOIN ` + readableImages + ` ON i.id = t.image_id `
 
 	var total int
-	if err := r.Pool.QueryRow(ctx, `SELECT COUNT(*) `+from+where, pattern).Scan(&total); err != nil {
+	if err := r.Pool.QueryRow(ctx, `SELECT COUNT(DISTINCT i.id) `+from+where, pattern).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("ImageTextsRepo - Search - Count: %w", err)
 	}
 
@@ -248,7 +253,7 @@ func (r *ImageTextsRepo) Search(ctx context.Context, normalizedQuery string, off
 	}
 
 	rows, err := r.Pool.Query(ctx,
-		`SELECT i.id, i.album_id, t.text `+from+where+` ORDER BY i.id DESC OFFSET $2 LIMIT $3`,
+		`SELECT DISTINCT ON (i.id) i.id, i.album_id, t.text `+from+where+` ORDER BY i.id DESC, t.pri OFFSET $2 LIMIT $3`,
 		pattern, offset, limit)
 	if err != nil {
 		return nil, 0, fmt.Errorf("ImageTextsRepo - Search - Query: %w", err)
