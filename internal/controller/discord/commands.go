@@ -72,9 +72,13 @@ type invocation struct {
 	ctx       context.Context
 	channelID string
 	guildID   string
-	user      string
-	args      map[string]string
-	reply     replier
+	user      string // display name
+	userID    string
+	// via is the front end it came from: entity.CommandViaSlash or
+	// entity.CommandViaPrefix.
+	via   string
+	args  map[string]string
+	reply replier
 }
 
 // str returns the named option's value, trimmed; "" when it was not given.

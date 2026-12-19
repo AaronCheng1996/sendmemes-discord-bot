@@ -1143,6 +1143,120 @@ func (mr *MockWebhooksRepoMockRecorder) Update(ctx, w any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockWebhooksRepo)(nil).Update), ctx, w)
 }
 
+// MockCustomCommandsRepo is a mock of CustomCommandsRepo interface.
+type MockCustomCommandsRepo struct {
+	ctrl     *gomock.Controller
+	recorder *MockCustomCommandsRepoMockRecorder
+	isgomock struct{}
+}
+
+// MockCustomCommandsRepoMockRecorder is the mock recorder for MockCustomCommandsRepo.
+type MockCustomCommandsRepoMockRecorder struct {
+	mock *MockCustomCommandsRepo
+}
+
+// NewMockCustomCommandsRepo creates a new mock instance.
+func NewMockCustomCommandsRepo(ctrl *gomock.Controller) *MockCustomCommandsRepo {
+	mock := &MockCustomCommandsRepo{ctrl: ctrl}
+	mock.recorder = &MockCustomCommandsRepoMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockCustomCommandsRepo) EXPECT() *MockCustomCommandsRepoMockRecorder {
+	return m.recorder
+}
+
+// Create mocks base method.
+func (m *MockCustomCommandsRepo) Create(ctx context.Context, c *entity.CustomCommand) (entity.CustomCommand, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Create", ctx, c)
+	ret0, _ := ret[0].(entity.CustomCommand)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockCustomCommandsRepoMockRecorder) Create(ctx, c any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockCustomCommandsRepo)(nil).Create), ctx, c)
+}
+
+// Delete mocks base method.
+func (m *MockCustomCommandsRepo) Delete(ctx context.Context, id int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delete", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Delete indicates an expected call of Delete.
+func (mr *MockCustomCommandsRepoMockRecorder) Delete(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockCustomCommandsRepo)(nil).Delete), ctx, id)
+}
+
+// Get mocks base method.
+func (m *MockCustomCommandsRepo) Get(ctx context.Context, id int64) (entity.CustomCommand, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, id)
+	ret0, _ := ret[0].(entity.CustomCommand)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockCustomCommandsRepoMockRecorder) Get(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockCustomCommandsRepo)(nil).Get), ctx, id)
+}
+
+// List mocks base method.
+func (m *MockCustomCommandsRepo) List(ctx context.Context) ([]entity.CustomCommand, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List", ctx)
+	ret0, _ := ret[0].([]entity.CustomCommand)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// List indicates an expected call of List.
+func (mr *MockCustomCommandsRepoMockRecorder) List(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockCustomCommandsRepo)(nil).List), ctx)
+}
+
+// SaveCall mocks base method.
+func (m *MockCustomCommandsRepo) SaveCall(ctx context.Context, id int64, status int, errText string, at time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveCall", ctx, id, status, errText, at)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SaveCall indicates an expected call of SaveCall.
+func (mr *MockCustomCommandsRepoMockRecorder) SaveCall(ctx, id, status, errText, at any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveCall", reflect.TypeOf((*MockCustomCommandsRepo)(nil).SaveCall), ctx, id, status, errText, at)
+}
+
+// Update mocks base method.
+func (m *MockCustomCommandsRepo) Update(ctx context.Context, c *entity.CustomCommand) (entity.CustomCommand, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Update", ctx, c)
+	ret0, _ := ret[0].(entity.CustomCommand)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Update indicates an expected call of Update.
+func (mr *MockCustomCommandsRepoMockRecorder) Update(ctx, c any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockCustomCommandsRepo)(nil).Update), ctx, c)
+}
+
 // MockAnnotationsRepo is a mock of AnnotationsRepo interface.
 type MockAnnotationsRepo struct {
 	ctrl     *gomock.Controller

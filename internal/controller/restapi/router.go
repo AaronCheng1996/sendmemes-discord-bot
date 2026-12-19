@@ -32,6 +32,9 @@ type Deps struct {
 	Webhooks usecase.Webhooks
 	// Annotations serves annotation workers; nil leaves those routes out.
 	Annotations usecase.Annotations
+	// CustomCommands serves the dashboard's Discord commands; nil leaves
+	// those routes out.
+	CustomCommands usecase.CustomCommands
 }
 
 // NewRouter -.
@@ -79,6 +82,9 @@ func NewRouter(app *fiber.App, cfg *config.Config, d *Deps, l logger.Interface) 
 		}
 		if d.Annotations != nil {
 			v1.NewAnnotationAdminRoutes(adminGroup, d.Annotations, l)
+		}
+		if d.CustomCommands != nil {
+			v1.NewCustomCommandRoutes(adminGroup, d.CustomCommands, d.Admin, l)
 		}
 
 		viewerGroup := apiV1Group.Group("/viewer")

@@ -167,6 +167,28 @@ type (
 		Test(ctx context.Context, id int64) (status int, found bool, err error)
 	}
 
+	// CustomCommands manages the Discord commands added from the dashboard,
+	// and runs them for the bot.
+	CustomCommands interface {
+		List(ctx context.Context) ([]entity.CustomCommand, error)
+		// Create makes a command and returns its signing secret, which is
+		// shown this once.
+		Create(ctx context.Context, in entity.CustomCommandInput) (cmd entity.CustomCommand, secret string, err error)
+		// Update changes a command; with rotateSecret it also gets a new
+		// secret, returned the once. found is false for an unknown id.
+		Update(ctx context.Context, id int64, in entity.CustomCommandInput, rotateSecret bool) (cmd entity.CustomCommand, secret string, found bool, err error)
+		Delete(ctx context.Context, id int64) (bool, error)
+		// Test calls a command now, as the dashboard, and returns its answer.
+		Test(ctx context.Context, id int64) (reply entity.CommandReply, found bool, err error)
+		// Enabled returns the commands to register with Discord, by name.
+		Enabled(ctx context.Context) ([]entity.CustomCommand, error)
+		// Find returns the enabled command called name.
+		Find(ctx context.Context, name string) (entity.CustomCommand, bool, error)
+		// Invoke runs a command: it posts call to the command's URL and
+		// returns what to post back.
+		Invoke(ctx context.Context, cmd *entity.CustomCommand, call *entity.CommandCall) (entity.CommandReply, error)
+	}
+
 	// APIKeys manages the per-client API keys and checks presented ones.
 	APIKeys interface {
 		// Create makes a key and returns it with its secret, which is shown

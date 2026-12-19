@@ -21,6 +21,7 @@ import (
 	apikeysuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/apikeys"
 	appsettingsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/appsettings"
 	cataloguc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/catalog"
+	commandsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/commands"
 	digestuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/digest"
 	eventsuc "github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/events"
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/usecase/images"
@@ -119,6 +120,10 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		l.Error(fmt.Errorf("app - Run - rules seed: %w", err))
 	}
 
+	// Commands added from the dashboard: the bot runs them, and registers its
+	// slash commands again after every edit.
+	customCommandsUseCase := commandsuc.New(persistent.NewCustomCommandsRepo(pg), discord.CommandNames(), l)
+
 	// Discord Bot
 	discordBot, err := discord.NewBot(cfg, l, &discord.Deps{
 		Images:      imagesUseCase,
@@ -130,6 +135,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		Alerts:      alertsUseCase,
 		Catalog:     catalogUseCase,
 		Ratings:     ratingsUseCase,
+		Commands:    customCommandsUseCase,
 		SyncReady:   sourceKind.Ready(cfg),
 	})
 	if err != nil {
@@ -137,6 +143,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 	}
 
 	alertsUseCase.SetPoster(discordBot)
+	customCommandsUseCase.SetOnChange(discordBot.ReloadCommands)
 	discordBot.Start()
 	jobsManager := jobsuc.New()
 	viewerUseCase := vieweruc.New(albumsRepo, imagesRepo, imagesUseCase, mediaSource,
@@ -169,6 +176,7 @@ func Run(cfg *config.Config) { //nolint: gocyclo,cyclop,funlen,gocritic,nolintli
 		Admin: adminUseCase, Viewer: viewerUseCase, Runs: taskRunsUseCase, Settings: appSettingsUseCase,
 		Alerts: alertsUseCase, ImageText: imageTextUseCase, APIKeys: apiKeysUseCase,
 		Events: eventsUseCase, Webhooks: webhooksUseCase, Annotations: annotationsUseCase,
+		CustomCommands: customCommandsUseCase,
 	}, l)
 	httpServer.Start()
 

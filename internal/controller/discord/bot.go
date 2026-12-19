@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/config"
@@ -37,6 +38,7 @@ type Bot struct {
 	alertsUC      usecase.Alerts
 	catalogUC     usecase.Catalog
 	ratingsUC     usecase.Ratings
+	commandsUC    usecase.CustomCommands
 	syncReady     bool
 	session       *discordgo.Session
 	httpClient    *http.Client
@@ -59,6 +61,11 @@ type Bot struct {
 	// pressedButtons holds the messages whose Full-album button was pressed
 	// inside a thread and could not be taken off (see claimFullAlbumButton).
 	pressedButtons sync.Map
+
+	// ready is set once Discord has said Ready; registerMu keeps two
+	// registrations of the slash commands from interleaving.
+	ready      atomic.Bool
+	registerMu sync.Mutex
 }
 
 // Deps is what the bot delegates to.
@@ -72,6 +79,9 @@ type Deps struct {
 	Alerts      usecase.Alerts
 	Catalog     usecase.Catalog
 	Ratings     usecase.Ratings
+	// Commands holds the commands added from the dashboard; nil leaves the
+	// bot with its own.
+	Commands usecase.CustomCommands
 	// SyncReady reports whether the media source holds what it needs to sync
 	// on a schedule. When it does not, the sync scheduler never starts; a sync
 	// can still be triggered by hand.
@@ -107,6 +117,7 @@ func NewBot(cfg *config.Config, l logger.Interface, d *Deps) (*Bot, error) {
 		alertsUC:      d.Alerts,
 		catalogUC:     d.Catalog,
 		ratingsUC:     d.Ratings,
+		commandsUC:    d.Commands,
 		syncReady:     d.SyncReady,
 		session:       s,
 		// Separate client for pCloud downloads (same generous timeout).

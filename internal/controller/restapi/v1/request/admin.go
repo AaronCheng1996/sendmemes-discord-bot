@@ -180,3 +180,25 @@ type WebhookWrite struct {
 func (b *WebhookWrite) Input() entity.WebhookInput {
 	return entity.WebhookInput{Name: b.Name, URL: b.URL, EventTypes: b.EventTypes, Enabled: b.Enabled}
 }
+
+// CustomCommandWrite creates or changes a custom Discord command. On a
+// change, a field left out keeps the command's own.
+type CustomCommandWrite struct {
+	Name          *string `json:"name"`
+	Description   *string `json:"description"`
+	URL           *string `json:"url"`
+	Input         *string `json:"input"`
+	InputRequired *bool   `json:"input_required"`
+	Manage        *bool   `json:"manage"`
+	Enabled       *bool   `json:"enabled"`
+	RotateSecret  bool    `json:"rotate_secret"`
+}
+
+// ToInput converts the body for the custom commands use case. (Input is
+// taken by a field.)
+func (b *CustomCommandWrite) ToInput() entity.CustomCommandInput {
+	return entity.CustomCommandInput{
+		Name: b.Name, Description: b.Description, URL: b.URL, Input: b.Input,
+		InputRequired: b.InputRequired, Manage: b.Manage, Enabled: b.Enabled,
+	}
+}

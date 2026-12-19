@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
 	"github.com/bwmarrin/discordgo"
 )
 
@@ -26,7 +27,7 @@ func (b *Bot) handleMessageCreate(s *discordgo.Session, m *discordgo.MessageCrea
 
 	name, rest, _ := strings.Cut(strings.TrimPrefix(content, commandPrefix), " ")
 
-	cmd, ok := findCommand(commands(), strings.ToLower(strings.TrimSpace(name)))
+	cmd, ok := b.lookupCommand(context.Background(), strings.ToLower(strings.TrimSpace(name)))
 	if !ok || cmd.SlashOnly {
 		return
 	}
@@ -65,6 +66,8 @@ func (b *Bot) handleMessageCreate(s *discordgo.Session, m *discordgo.MessageCrea
 		channelID: m.ChannelID,
 		guildID:   m.GuildID,
 		user:      m.Author.Username,
+		userID:    m.Author.ID,
+		via:       entity.CommandViaPrefix,
 		args:      args,
 		reply:     &channelReplier{b: b, s: s, channelID: m.ChannelID},
 	}
@@ -155,14 +158,21 @@ type channelReplier struct {
 	anchorID  string
 }
 
+// Text never pings: a reply can carry text the bot did not write (an album
+// name, a custom command's answer), and "@everyone" in it must stay text.
 func (r *channelReplier) Text(content string) {
 	if r.anchorID != "" {
-		if _, err := r.s.ChannelMessageEdit(r.channelID, r.anchorID, content); err == nil {
+		edit := discordgo.NewMessageEdit(r.channelID, r.anchorID).SetContent(content)
+		edit.AllowedMentions = noMentions()
+
+		if _, err := r.s.ChannelMessageEditComplex(edit); err == nil {
 			return
 		}
 	}
 
-	if _, err := r.s.ChannelMessageSend(r.channelID, content); err != nil {
+	if _, err := r.s.ChannelMessageSendComplex(r.channelID, &discordgo.MessageSend{
+		Content: content, AllowedMentions: noMentions(),
+	}); err != nil {
 		r.b.l.Error(fmt.Errorf("command reply: %w", err))
 	}
 }

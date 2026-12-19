@@ -247,6 +247,22 @@ type (
 		SaveDelivery(ctx context.Context, w *entity.Webhook) error
 	}
 
+	// CustomCommandsRepo stores the Discord commands added from the
+	// dashboard.
+	CustomCommandsRepo interface {
+		// List returns every command with its secret, by name.
+		List(ctx context.Context) ([]entity.CustomCommand, error)
+		Get(ctx context.Context, id int64) (entity.CustomCommand, bool, error)
+		// Create inserts a command; a name already taken is
+		// entity.ErrInvalidCustomCommand.
+		Create(ctx context.Context, c *entity.CustomCommand) (entity.CustomCommand, error)
+		// Update writes the fields the dashboard sets, and the secret.
+		Update(ctx context.Context, c *entity.CustomCommand) (entity.CustomCommand, error)
+		Delete(ctx context.Context, id int64) (bool, error)
+		// SaveCall records how the latest call went.
+		SaveCall(ctx context.Context, id int64, status int, errText string, at time.Time) error
+	}
+
 	// AnnotationsRepo stores what annotation workers found on files.
 	AnnotationsRepo interface {
 		// Pending returns up to limit live files of the given media kinds

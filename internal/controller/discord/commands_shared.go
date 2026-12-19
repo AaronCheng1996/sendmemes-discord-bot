@@ -32,9 +32,12 @@ func (b *Bot) editInteractionFiles(s *discordgo.Session, i *discordgo.Interactio
 	}
 }
 
-// editInteractionContent edits the deferred interaction response with plain text.
+// editInteractionContent edits the deferred interaction response with plain
+// text, which never pings (see channelReplier.Text).
 func (b *Bot) editInteractionContent(s *discordgo.Session, i *discordgo.InteractionCreate, content string) {
-	if _, err := s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &content}); err != nil {
+	if _, err := s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{
+		Content: &content, AllowedMentions: noMentions(),
+	}); err != nil {
 		b.l.Error(fmt.Errorf("editInteractionContent: %w", err))
 	}
 }
@@ -45,6 +48,25 @@ func (b *Bot) editInteractionEmbed(s *discordgo.Session, i *discordgo.Interactio
 	if _, err := s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Embeds: &embeds}); err != nil {
 		b.l.Error(fmt.Errorf("editInteractionEmbed: %w", err))
 	}
+}
+
+// noMentions lets a message mention no one: names stay text, nobody is
+// notified.
+func noMentions() *discordgo.MessageAllowedMentions {
+	return &discordgo.MessageAllowedMentions{Parse: []discordgo.AllowedMentionType{}}
+}
+
+// interactionUserID returns the id of the user who triggered an interaction.
+func interactionUserID(i *discordgo.InteractionCreate) string {
+	if i.Member != nil && i.Member.User != nil {
+		return i.Member.User.ID
+	}
+
+	if i.User != nil {
+		return i.User.ID
+	}
+
+	return ""
 }
 
 // interactionUser returns a display name for the user who triggered a slash command.

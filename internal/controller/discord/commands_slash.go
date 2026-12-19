@@ -13,12 +13,12 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
-// slashCommands builds Discord's definitions of every command that has a
-// slash form.
-func slashCommands() []*discordgo.ApplicationCommand {
+// slashCommands builds Discord's definitions of the commands in list that
+// have a slash form.
+func slashCommands(list []command) []*discordgo.ApplicationCommand {
 	var out []*discordgo.ApplicationCommand
 
-	for _, c := range commands() {
+	for _, c := range list {
 		if c.PrefixOnly {
 			continue
 		}
@@ -80,16 +80,9 @@ func (b *Bot) handleReady(s *discordgo.Session, r *discordgo.Ready) {
 		b.l.Info("DISCORD_APPLICATION_ID not set, skipping slash command registration")
 		return
 	}
-	registered, err := s.ApplicationCommandBulkOverwrite(
-		b.cfg.Discord.ApplicationID, b.cfg.Discord.GuildID, slashCommands(),
-	)
-	if err != nil {
-		b.l.Error(fmt.Errorf("discord BulkOverwrite commands: %w", err))
-		return
-	}
-	for _, cmd := range registered {
-		b.l.Info("registered slash command /%s", cmd.Name)
-	}
+
+	b.registerCommands(s, true)
+	b.ready.Store(true)
 }
 
 func (b *Bot) handleInteractionCreate(s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -105,8 +98,9 @@ func (b *Bot) handleInteractionCreate(s *discordgo.Session, i *discordgo.Interac
 func (b *Bot) handleApplicationCommand(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	data := i.ApplicationCommandData()
 
-	cmd, ok := findCommand(commands(), data.Name)
+	cmd, ok := b.lookupCommand(context.Background(), data.Name)
 	if !ok || cmd.PrefixOnly {
+		b.respondGone(s, i)
 		return
 	}
 
@@ -129,6 +123,8 @@ func (b *Bot) handleApplicationCommand(s *discordgo.Session, i *discordgo.Intera
 		channelID: i.ChannelID,
 		guildID:   b.guildIDFromInteraction(i),
 		user:      interactionUser(i),
+		userID:    interactionUserID(i),
+		via:       entity.CommandViaSlash,
 		args:      slashArgs(opts),
 		reply:     &interactionReplier{b: b, s: s, i: i},
 	}

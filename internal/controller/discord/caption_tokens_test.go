@@ -75,7 +75,7 @@ func TestCommandTable(t *testing.T) {
 	// check what it checks: unique names, descriptions present, and required
 	// options before optional ones.
 	seen := map[string]bool{}
-	for _, def := range slashCommands() {
+	for _, def := range slashCommands(commands()) {
 		if seen[def.Name] {
 			t.Errorf("command %q is defined twice", def.Name)
 		}

@@ -119,7 +119,8 @@ other options.
   `!album_mode <mode> <name>` and `!schedule add <trigger> <channel>
   [interval] [history_size] [name]`. Commands that change configuration
   (`album_mode`, `schedule add`/`remove`) need Manage Channels on either
-  front end. `!ping` has no slash form.
+  front end. `!ping` has no slash form. The dashboard can add commands of its
+  own, answered by an outside service (see [Custom commands](#custom-commands)).
 - **Videos outside Video mode** — an album may hold clips as well as stills, and
   every mode except `Video` treats them as ordinary attachments: Discord renders
   an uploaded video with its own inline player, so a short clip behaves like a
@@ -496,6 +497,48 @@ The body is `{"id", "type", "created_at", "data"}`. Admin API: `GET /webhooks`,
 with the `secret`), `PATCH /webhooks/:id` (any of those, plus
 `"rotate_secret": true`), `DELETE /webhooks/:id`, and `POST /webhooks/:id/test`
 (`{"status": 204}`, or `502` with the receiver's error).
+
+### Custom commands
+
+**Settings → Custom commands** adds Discord commands that the bot does not
+answer itself: each names a URL, and every call is posted there. Whatever the
+service answers is what the bot posts. A command runs as `/name` and as
+`!name`, like the bot's own, and can take one text argument (`input`; the `!`
+form reads the rest of the line), be limited to members with Manage Channels,
+or be switched off. Its name cannot be one of the bot's own, and at most 50 can
+be added. An edit reaches Discord's command list within seconds.
+
+The bot posts
+
+```json
+{
+  "command": "weather",
+  "input": "Taipei",
+  "user": {"id": "1234", "name": "aaron"},
+  "guild_id": "5678",
+  "channel_id": "9012",
+  "via": "slash",
+  "sent_at": "2026-12-19T08:00:00Z"
+}
+```
+
+`via` is `slash`, `prefix` or `test` (the dashboard's **Test** button). The
+request is signed exactly like a webhook delivery, in `X-Sendmemes-Signature`
+under the command's own secret (shown once, rotatable), and also carries
+`X-Sendmemes-Command`. The service has 10 seconds to answer with a 2xx and
+either `{"content": "..."}` as JSON or the text itself as anything else. The
+text is trimmed and cut to Discord's 2000 characters; an empty answer posts
+"Done.". Links in it unfurl as usual, and it never pings anyone: `@everyone`
+in an answer stays text. When the call fails, the channel is told only that
+the command could not get an answer; the reason goes to the log and to the
+command's row on the dashboard (last status, last error, last call).
+
+Admin API: `GET /custom-commands`, `POST /custom-commands` (`{"name",
+"description", "url", "input", "input_required", "manage", "enabled"}`,
+answered with the `secret`), `PATCH /custom-commands/:id` (any of those, plus
+`"rotate_secret": true`), `DELETE /custom-commands/:id`, and `POST
+/custom-commands/:id/test` (`{"status", "content"}`, or `502` with the
+service's error).
 
 ### Customizing messages
 
