@@ -403,3 +403,132 @@ func TestSyncImagesEmptyScanSkipsMissingPass(t *testing.T) {
 	require.Empty(t, report.MissingAlbums)
 	require.Empty(t, report.Notices)
 }
+
+// A file converted to another format comes back under a new file id: the
+// gone file's row takes the new file over instead of the pair being reported
+// as a removal and a discovery, so nothing reaches Discord and the row keeps
+// its id.
+func TestSyncImagesAdoptsReplacedFile(t *testing.T) {
+	t.Parallel()
+
+	uc, source, albums, images, events := syncUseCase(t)
+	ctx := context.Background()
+
+	album := entity.Album{ID: 6, Name: "Converted", FolderID: 600}
+
+	albums.EXPECT().Count(ctx, countQuery()).Return(2, nil)
+	source.EXPECT().ListMedia(ctx).Return([]repo.MediaEntry{
+		{FileID: 61, Name: "kept.jpg", ParentFolderName: "Converted", ParentFolderID: 600, ParentPath: "Media/Converted", Kind: entity.MediaKindImage, Size: 10},
+		{FileID: 62, Name: "Dance.webp", ParentFolderName: "Converted", ParentFolderID: 600, ParentPath: "Media/Converted", Kind: entity.MediaKindImage, Size: 400},
+	}, nil)
+	albums.EXPECT().ResolveByFolder(ctx, repo.DiscoveredFolder{ID: 600, Name: "Converted", Path: "Media/Converted"}, testDefaultSendMode).
+		Return(album, repo.AlbumResolution{}, nil)
+	images.EXPECT().UpsertByFileID(ctx, gomock.Any()).Return(false, nil)
+	images.EXPECT().UpsertByFileID(ctx, gomock.Any()).Return(true, nil)
+	images.EXPECT().SoftDeleteByAlbumNotInFileIDs(ctx, 6, testSourceName, []int64{61, 62}).Return([]entity.Image{
+		{ID: 90, URL: "dance.gif", Kind: entity.MediaKindImage},
+	}, nil)
+	images.EXPECT().ReplaceFile(ctx, 90, entity.Image{
+		FileID: 62, URL: "Dance.webp", Source: testSourceName, AlbumID: 6, Kind: entity.MediaKindImage, SizeBytes: 400,
+	}).Return(true, nil)
+	images.EXPECT().FindCoverByAlbum(ctx, 6).Return(entity.Image{}, false, nil)
+	albums.EXPECT().ClearCover(ctx, 6).Return(nil)
+
+	events.EXPECT().Insert(ctx, entity.SyncEvent{
+		EventType: entity.SyncEventFilesReplaced,
+		AlbumID:   6,
+		AlbumName: "Converted",
+		NewImages: 1,
+		FileNames: []string{"Dance.webp"},
+	}).DoAndReturn(captureEvent(4))
+
+	expectNothingMissing(albums)
+
+	report, err := uc.SyncImages(ctx)
+
+	require.NoError(t, err)
+	require.Empty(t, report.Events)
+	require.Len(t, report.Notices, 1)
+	require.Equal(t, entity.SyncEventFilesReplaced, report.Notices[0].EventType)
+}
+
+// Two new files with the gone file's name are not a replacement either of
+// them can claim: both are new, and the old one is gone.
+func TestSyncImagesLeavesAmbiguousReplacementAlone(t *testing.T) {
+	t.Parallel()
+
+	uc, source, albums, images, events := syncUseCase(t)
+	ctx := context.Background()
+
+	album := entity.Album{ID: 7, Name: "Twice", FolderID: 700}
+
+	albums.EXPECT().Count(ctx, countQuery()).Return(2, nil)
+	source.EXPECT().ListMedia(ctx).Return([]repo.MediaEntry{
+		{FileID: 71, Name: "dance.webp", ParentFolderName: "Twice", ParentFolderID: 700, ParentPath: "Media/Twice", Kind: entity.MediaKindImage, Size: 400},
+		{FileID: 72, Name: "dance.mp4", ParentFolderName: "Twice", ParentFolderID: 700, ParentPath: "Media/Twice", Kind: entity.MediaKindVideo, Size: 300},
+	}, nil)
+	albums.EXPECT().ResolveByFolder(ctx, repo.DiscoveredFolder{ID: 700, Name: "Twice", Path: "Media/Twice"}, testDefaultSendMode).
+		Return(album, repo.AlbumResolution{}, nil)
+	images.EXPECT().UpsertByFileID(ctx, gomock.Any()).Return(true, nil).Times(2)
+	images.EXPECT().SoftDeleteByAlbumNotInFileIDs(ctx, 7, testSourceName, []int64{71, 72}).Return([]entity.Image{
+		{ID: 95, URL: "dance.gif", Kind: entity.MediaKindImage},
+	}, nil)
+	// No ReplaceFile expectation: gomock fails the test if it is called.
+	images.EXPECT().FindCoverByAlbum(ctx, 7).Return(entity.Image{}, false, nil)
+	albums.EXPECT().ClearCover(ctx, 7).Return(nil)
+
+	events.EXPECT().Insert(ctx, entity.SyncEvent{
+		EventType: entity.SyncEventFilesAdded, AlbumID: 7, AlbumName: "Twice", AlbumPath: "",
+		NewImages: 1, NewVideos: 1, FileNames: []string{"dance.webp", "dance.mp4"},
+	}).DoAndReturn(captureEvent(5))
+	events.EXPECT().Insert(ctx, entity.SyncEvent{
+		EventType: entity.SyncEventFilesRemoved, AlbumID: 7, AlbumName: "Twice",
+		RemovedImages: 1, FileNames: []string{"dance.gif"},
+	}).DoAndReturn(captureEvent(6))
+
+	expectNothingMissing(albums)
+
+	report, err := uc.SyncImages(ctx)
+
+	require.NoError(t, err)
+	require.Len(t, report.Events, 1)
+	require.Len(t, report.Events[0].NewMedia, 2)
+	require.Len(t, report.Notices, 1)
+}
+
+// A replacement the repository declines (the rows are not where the sync
+// left them) is reported the way it was before replacements existed.
+func TestSyncImagesReportsDeclinedReplacementAsBefore(t *testing.T) {
+	t.Parallel()
+
+	uc, source, albums, images, events := syncUseCase(t)
+	ctx := context.Background()
+
+	album := entity.Album{ID: 8, Name: "Declined", FolderID: 800}
+
+	albums.EXPECT().Count(ctx, countQuery()).Return(2, nil)
+	source.EXPECT().ListMedia(ctx).Return([]repo.MediaEntry{
+		{FileID: 81, Name: "dance.webp", ParentFolderName: "Declined", ParentFolderID: 800, ParentPath: "Media/Declined", Kind: entity.MediaKindImage, Size: 400},
+	}, nil)
+	albums.EXPECT().ResolveByFolder(ctx, repo.DiscoveredFolder{ID: 800, Name: "Declined", Path: "Media/Declined"}, testDefaultSendMode).
+		Return(album, repo.AlbumResolution{}, nil)
+	images.EXPECT().UpsertByFileID(ctx, gomock.Any()).Return(true, nil)
+	images.EXPECT().SoftDeleteByAlbumNotInFileIDs(ctx, 8, testSourceName, []int64{81}).Return([]entity.Image{
+		{ID: 97, URL: "dance.gif", Kind: entity.MediaKindImage},
+	}, nil)
+	images.EXPECT().ReplaceFile(ctx, 97, gomock.Any()).Return(false, nil)
+	images.EXPECT().FindCoverByAlbum(ctx, 8).Return(entity.Image{}, false, nil)
+	albums.EXPECT().ClearCover(ctx, 8).Return(nil)
+
+	events.EXPECT().Insert(ctx, gomock.Any()).DoAndReturn(captureEvent(7)).Times(2)
+
+	expectNothingMissing(albums)
+
+	report, err := uc.SyncImages(ctx)
+
+	require.NoError(t, err)
+	require.Len(t, report.Events, 1)
+	require.Equal(t, entity.SyncEventFilesAdded, report.Events[0].EventType)
+	require.Len(t, report.Notices, 1)
+	require.Equal(t, entity.SyncEventFilesRemoved, report.Notices[0].EventType)
+}

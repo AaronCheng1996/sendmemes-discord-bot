@@ -597,6 +597,94 @@ func (r *ImagesRepo) softDelete(ctx context.Context, caller string, pred sq.Sqli
 	return removed, nil
 }
 
+// ReplaceFile moves img's file onto the retired row oldID in one
+// transaction: the row a sync just inserted for the file goes first, which
+// frees the file id for oldID to take.
+func (r *ImagesRepo) ReplaceFile(ctx context.Context, oldID int, img entity.Image) (replaced bool, err error) {
+	stmts, err := r.replaceFileStatements(oldID, &img)
+	if err != nil {
+		return false, err
+	}
+
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("ImagesRepo - ReplaceFile - Begin: %w", err)
+	}
+	defer func() {
+		if rbErr := finishTx(ctx, tx); rbErr != nil && err == nil {
+			err = fmt.Errorf("ImagesRepo - ReplaceFile - %w", rbErr)
+		}
+	}()
+
+	// Each statement must touch exactly the one row it names, or the rows are
+	// not where the sync left them and nothing is changed.
+	for _, stmt := range stmts {
+		tag, execErr := tx.Exec(ctx, stmt.sql, stmt.args...)
+		if execErr != nil {
+			return false, fmt.Errorf("ImagesRepo - ReplaceFile - Exec: %w", execErr)
+		}
+		if tag.RowsAffected() != 1 {
+			return false, nil
+		}
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("ImagesRepo - ReplaceFile - Commit: %w", err)
+	}
+	return true, nil
+}
+
+// statement is one SQL statement and its arguments.
+type statement struct {
+	sql  string
+	args []any
+}
+
+// replaceFileStatements builds ReplaceFile's two statements: drop the live
+// row img's file was just inserted as, then hand the file to oldID.
+func (r *ImagesRepo) replaceFileStatements(oldID int, img *entity.Image) ([]statement, error) {
+	kind := img.Kind
+	if kind == "" {
+		kind = entity.MediaKindImage
+	}
+
+	drop, dropArgs, err := r.Builder.
+		Delete("images").
+		Where(sq.Eq{"file_id": img.FileID, "album_id": img.AlbumID, "source": img.Source}).
+		Where(sq.NotEq{"id": oldID}).
+		Where("deleted_at IS NULL").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("ImagesRepo - ReplaceFile - drop: %w", err)
+	}
+
+	adopt, adoptArgs, err := r.Builder.
+		Update("images").
+		Set("file_id", img.FileID).
+		Set("url", img.URL).
+		Set("kind", kind).
+		Set("size_bytes", nullableInt64(img.SizeBytes)).
+		Set("public_link", nil).
+		Set("deleted_at", nil).
+		Where(sq.Eq{"id": oldID, "album_id": img.AlbumID}).
+		Where("deleted_at IS NOT NULL").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("ImagesRepo - ReplaceFile - adopt: %w", err)
+	}
+
+	return []statement{{drop, dropArgs}, {adopt, adoptArgs}}, nil
+}
+
+// finishTx rolls tx back unless it was committed. Rolling back a committed
+// transaction reports pgx.ErrTxClosed, which is the expected outcome.
+func finishTx(ctx context.Context, tx pgx.Tx) error {
+	if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+		return fmt.Errorf("rollback: %w", err)
+	}
+	return nil
+}
+
 // queryImages is a shared scanner helper for multi-row image queries.
 func (r *ImagesRepo) queryImages(ctx context.Context, caller, sqlStr string, args []interface{}) ([]entity.Image, error) {
 	rows, err := r.Pool.Query(ctx, sqlStr, args...)

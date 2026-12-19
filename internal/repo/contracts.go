@@ -159,6 +159,16 @@ type (
 		// Used when the album's whole folder disappeared, so the dashboard stops
 		// listing files that cannot be fetched any more.
 		SoftDeleteByAlbum(ctx context.Context, albumID int, source string) ([]entity.Image, error)
+		// ReplaceFile hands the file img describes over to the row oldID,
+		// which a sync has just retired because its own file is gone. The
+		// row the same sync inserted for img's file is dropped, and oldID
+		// takes over img's file id, name, kind and size and comes back live,
+		// so everything keyed on its id (text read off the picture,
+		// annotations, likes on the viewer) stays attached. Its public share
+		// link is cleared: it pointed at the file that went away. It reports
+		// false, changing nothing, unless img's file has a live row of its
+		// own in img.AlbumID and oldID is a retired row of that album.
+		ReplaceFile(ctx context.Context, oldID int, img entity.Image) (bool, error)
 		// ListByAlbumAndNames returns the images in albumID whose filename is in
 		// names, soft-deleted rows included — a removal event names files that
 		// are, by definition, no longer live.

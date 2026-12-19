@@ -112,12 +112,20 @@ type albumSyncStats struct {
 	removedImages int
 	removedVideos int
 	removedNames  []string
+	// replaced* count the files that took over a gone file's row because
+	// they share its name up to the extension (see adoptReplacements).
+	replacedImages int
+	replacedVideos int
+	replacedNames  []string
 }
 
 // SyncImages fetches the full source folder tree and reconciles it with the database:
 //  1. Group the walked files by folder, then resolve each folder to its album
 //     (following a rename by folder id) and upsert every file row.
-//  2. Soft-delete the rows for files the folder no longer holds.
+//  2. Soft-delete the rows for files the folder no longer holds, except that
+//     a gone file whose name, up to the extension, one new file now has hands
+//     its row to that file: a GIF converted to WebP keeps its id and is
+//     neither announced as new nor reported as removed.
 //  3. Detect cover images (filename matches cover.* or _cover.*) and update album.has_cover.
 //  4. Bring the album's sidecar files up to date, applying a changed album.json.
 //  5. Flag the albums whose folder disappeared and soft-delete their files too.
@@ -161,49 +169,12 @@ func (uc *UseCase) SyncImages(ctx context.Context) (entity.SyncReport, error) {
 	seen := make([]string, 0, len(groups))
 
 	for _, group := range groups {
-		album, res, rerr := uc.albums.ResolveByFolder(ctx, repo.DiscoveredFolder{
-			ID:   group.folderID,
-			Name: group.name,
-			Path: group.path,
-		}, uc.defaultMode)
-		if rerr != nil {
-			return report, fmt.Errorf("SyncUseCase - SyncImages - ResolveByFolder %q: %w", group.name, rerr)
-		}
-		// A rename has already moved the row to the folder's name, so from here
-		// on the album is only known by the name the walk reported.
-		st := &albumSyncStats{
-			albumID:     album.ID,
-			albumPath:   album.SourcePath,
-			created:     res.Created,
-			renamedFrom: res.RenamedFrom,
+		st, gerr := uc.syncGroup(ctx, group, filesByAlbum[group.name])
+		if gerr != nil {
+			return report, gerr
 		}
 		stats[group.name] = st
 		seen = append(seen, group.name)
-
-		fileIDs := make([]int64, 0, len(group.entries))
-		for _, entry := range group.entries {
-			fileIDs = append(fileIDs, entry.FileID)
-			if uerr := uc.upsertEntry(ctx, album.ID, group.name, entry, st); uerr != nil {
-				return report, uerr
-			}
-		}
-
-		removed, derr := uc.images.SoftDeleteByAlbumNotInFileIDs(ctx, album.ID, uc.sourceName, fileIDs)
-		if derr != nil {
-			return report, fmt.Errorf("SyncUseCase - SyncImages - SoftDeleteByAlbumNotInFileIDs album %q: %w", group.name, derr)
-		}
-		st.countRemoved(removed)
-
-		// Detect cover: look for an image whose filename matches cover.* or _cover.*
-		// Cover detection is best-effort; errors do not abort the sync.
-		if cerr := uc.updateCover(ctx, album.ID); cerr != nil {
-			// Non-fatal: log via error return but continue processing other albums.
-			_ = cerr // caller (scheduler) logs the returned error; we just skip this album's cover
-		}
-
-		if st.filesChanged, err = uc.syncSidecars(ctx, &album, filesByAlbum[group.name]); err != nil {
-			return report, err
-		}
 	}
 
 	// Reconcile the missing flag: albums seen this run are cleared, albums that
@@ -372,44 +343,100 @@ func groupByFolder(entries []repo.MediaEntry) []*albumGroup {
 	return groups
 }
 
-// upsertEntry writes one walked file into albumID and records it as new content
-// when the row did not already exist (a revived soft-deleted row does not count).
-func (uc *UseCase) upsertEntry(ctx context.Context, albumID int, albumName string, entry repo.MediaEntry, st *albumSyncStats) error {
-	inserted, err := uc.images.UpsertByFileID(ctx, entity.Image{
+// syncGroup reconciles one walked folder with its album: it resolves the
+// album (following a rename), upserts every file, retires the rows of the
+// files that are gone unless a replacement takes them over, then brings the
+// cover and the sidecar files up to date.
+func (uc *UseCase) syncGroup(ctx context.Context, group *albumGroup, sidecars []repo.MediaEntry) (*albumSyncStats, error) {
+	album, res, err := uc.albums.ResolveByFolder(ctx, repo.DiscoveredFolder{
+		ID:   group.folderID,
+		Name: group.name,
+		Path: group.path,
+	}, uc.defaultMode)
+	if err != nil {
+		return nil, fmt.Errorf("SyncUseCase - SyncImages - ResolveByFolder %q: %w", group.name, err)
+	}
+	// A rename has already moved the row to the folder's name, so from here
+	// on the album is only known by the name the walk reported.
+	st := &albumSyncStats{
+		albumID:     album.ID,
+		albumPath:   album.SourcePath,
+		created:     res.Created,
+		renamedFrom: res.RenamedFrom,
+	}
+
+	fileIDs := make([]int64, 0, len(group.entries))
+	var fresh []repo.MediaEntry
+	for i := range group.entries {
+		entry := &group.entries[i]
+		fileIDs = append(fileIDs, entry.FileID)
+
+		// A revived soft-deleted row is an update, not new content.
+		inserted, uerr := uc.images.UpsertByFileID(ctx, uc.image(album.ID, entry))
+		if uerr != nil {
+			return nil, fmt.Errorf("SyncUseCase - SyncImages - UpsertByFileID fileID=%d: %w", entry.FileID, uerr)
+		}
+		if inserted {
+			fresh = append(fresh, *entry)
+		}
+	}
+
+	removed, err := uc.images.SoftDeleteByAlbumNotInFileIDs(ctx, album.ID, uc.sourceName, fileIDs)
+	if err != nil {
+		return nil, fmt.Errorf("SyncUseCase - SyncImages - SoftDeleteByAlbumNotInFileIDs album %q: %w", group.name, err)
+	}
+
+	// Before the cover is chosen: a replacement drops the row it was inserted as.
+	if fresh, removed, err = uc.adoptReplacements(ctx, album.ID, fresh, removed, st); err != nil {
+		return nil, err
+	}
+	uc.countAdded(st, album.ID, group.name, fresh)
+	st.countRemoved(removed)
+
+	// Detect cover: look for an image whose filename matches cover.* or _cover.*
+	// Cover detection is best-effort; errors do not abort the sync.
+	if cerr := uc.updateCover(ctx, album.ID); cerr != nil {
+		// Non-fatal: log via error return but continue processing other albums.
+		_ = cerr // caller (scheduler) logs the returned error; we just skip this album's cover
+	}
+
+	if st.filesChanged, err = uc.syncSidecars(ctx, &album, sidecars); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// image is the row a walked file is stored as in albumID.
+func (uc *UseCase) image(albumID int, entry *repo.MediaEntry) entity.Image {
+	return entity.Image{
 		FileID:    entry.FileID,
 		URL:       entry.Name, // store filename; full link resolved at send time via the MediaSource
 		Source:    uc.sourceName,
 		AlbumID:   albumID,
 		Kind:      entry.Kind,
 		SizeBytes: entry.Size,
-	})
-	if err != nil {
-		return fmt.Errorf("SyncUseCase - SyncImages - UpsertByFileID fileID=%d: %w", entry.FileID, err)
 	}
-	if !inserted {
-		return nil
-	}
+}
 
-	if entry.Kind == entity.MediaKindVideo {
-		st.newVideos++
-	} else {
-		st.newImages++
+// countAdded records the files a run discovered: the ones the upsert
+// inserted that took no gone file's place.
+func (uc *UseCase) countAdded(st *albumSyncStats, albumID int, albumName string, fresh []repo.MediaEntry) {
+	for i := range fresh {
+		entry := &fresh[i]
+		if entry.Kind == entity.MediaKindVideo {
+			st.newVideos++
+		} else {
+			st.newImages++
+		}
+		if len(st.fileNames) < maxEventFileNames {
+			st.fileNames = append(st.fileNames, entry.Name)
+		}
+		if len(st.newMedia) < maxEventMedia {
+			img := uc.image(albumID, entry)
+			img.AlbumName = albumName // no DB round-trip yet, so carry it from the walk
+			st.newMedia = append(st.newMedia, img)
+		}
 	}
-	if len(st.fileNames) < maxEventFileNames {
-		st.fileNames = append(st.fileNames, entry.Name)
-	}
-	if len(st.newMedia) < maxEventMedia {
-		st.newMedia = append(st.newMedia, entity.Image{
-			FileID:    entry.FileID,
-			URL:       entry.Name,
-			Source:    uc.sourceName,
-			AlbumID:   albumID,
-			AlbumName: albumName, // no DB round-trip yet, so carry it from the walk
-			Kind:      entry.Kind,
-			SizeBytes: entry.Size,
-		})
-	}
-	return nil
 }
 
 // countRemoved folds a soft-delete result into the album's counters.
@@ -461,9 +488,10 @@ func (uc *UseCase) recordEvents(ctx context.Context, report *entity.SyncReport, 
 }
 
 // pendingEvents turns one album's counters into the events they call for, in a
-// stable order: the rename first, then what the run added, then what it took
-// away. An album can produce all three — a renamed folder may have gained files
-// and lost others in the same run.
+// stable order: the rename first, then what the run added, then what it
+// replaced, then what it took away. An album can produce all four — a renamed
+// folder may have gained files, had some converted and lost others in the
+// same run.
 func pendingEvents(name string, st *albumSyncStats) []entity.SyncEvent {
 	var events []entity.SyncEvent
 
@@ -489,6 +517,17 @@ func pendingEvents(name string, st *albumSyncStats) []entity.SyncEvent {
 			NewImages: st.newImages,
 			NewVideos: st.newVideos,
 			FileNames: st.fileNames,
+		})
+	}
+
+	if st.replacedImages > 0 || st.replacedVideos > 0 {
+		events = append(events, entity.SyncEvent{
+			EventType: entity.SyncEventFilesReplaced,
+			AlbumID:   st.albumID,
+			AlbumName: name,
+			NewImages: st.replacedImages,
+			NewVideos: st.replacedVideos,
+			FileNames: st.replacedNames,
 		})
 	}
 

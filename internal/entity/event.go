@@ -15,20 +15,21 @@ import (
 type EventType string
 
 const (
-	EventAlbumCreated      EventType = "album.created"
-	EventAlbumFilesAdded   EventType = "album.files_added"
-	EventAlbumFilesRemoved EventType = "album.files_removed"
-	EventAlbumRenamed      EventType = "album.renamed"
-	EventAlbumMissing      EventType = "album.missing"
-	EventAlbumUpdated      EventType = "album.updated"
-	EventAlbumDeleted      EventType = "album.deleted"
-	EventAlbumRated        EventType = "album.rated"
-	EventDeliverySent      EventType = "delivery.sent"
-	EventSyncFinished      EventType = "sync.finished"
-	EventRunFinished       EventType = "run.finished"
-	EventAlertRaised       EventType = "alert.raised"
-	EventAlertRecovered    EventType = "alert.recovered"
-	EventWebhookPing       EventType = "webhook.ping"
+	EventAlbumCreated       EventType = "album.created"
+	EventAlbumFilesAdded    EventType = "album.files_added"
+	EventAlbumFilesRemoved  EventType = "album.files_removed"
+	EventAlbumFilesReplaced EventType = "album.files_replaced"
+	EventAlbumRenamed       EventType = "album.renamed"
+	EventAlbumMissing       EventType = "album.missing"
+	EventAlbumUpdated       EventType = "album.updated"
+	EventAlbumDeleted       EventType = "album.deleted"
+	EventAlbumRated         EventType = "album.rated"
+	EventDeliverySent       EventType = "delivery.sent"
+	EventSyncFinished       EventType = "sync.finished"
+	EventRunFinished        EventType = "run.finished"
+	EventAlertRaised        EventType = "alert.raised"
+	EventAlertRecovered     EventType = "alert.recovered"
+	EventWebhookPing        EventType = "webhook.ping"
 )
 
 // EventSpec describes one event type.
@@ -46,6 +47,7 @@ func EventTypes() []EventSpec {
 		{Type: EventAlbumCreated, Help: "A sync found a new album", Viewer: true},
 		{Type: EventAlbumFilesAdded, Help: "A sync found new files in an album", Viewer: true},
 		{Type: EventAlbumFilesRemoved, Help: "A sync no longer finds some of an album's files", Viewer: true},
+		{Type: EventAlbumFilesReplaced, Help: "A sync found some of an album's files replaced by files of the same name in another format", Viewer: true},
 		{Type: EventAlbumRenamed, Help: "A sync followed an album's folder to a new name", Viewer: true},
 		{Type: EventAlbumMissing, Help: "A sync no longer finds an album's folder", Viewer: true},
 		{Type: EventAlbumUpdated, Help: "An album's settings were changed on the dashboard, or a sync changed its sidecar files", Viewer: true},
@@ -173,6 +175,8 @@ func SyncEventType(syncEventType string) (EventType, bool) {
 		return EventAlbumFilesAdded, true
 	case SyncEventFilesRemoved:
 		return EventAlbumFilesRemoved, true
+	case SyncEventFilesReplaced:
+		return EventAlbumFilesReplaced, true
 	case SyncEventAlbumRenamed:
 		return EventAlbumRenamed, true
 	case SyncEventAlbumMissing:

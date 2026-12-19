@@ -190,6 +190,19 @@ records a **Folder removed** event naming what went with it:
 recorded as a **Files removed** event. Removals are only ever written to the
 activity log; they are never posted to Discord.
 
+**A file replaced by one of the same name keeps its row.** Converting
+`dance.gif` to `dance.webp` (or deleting a file and uploading it again) gives
+it a new file id, which on its own would read as one file removed and one
+discovered, and post the "new" one to Discord. Instead, when a sync finds a
+new file whose name, up to the extension and ignoring case, matches exactly
+one file the same folder no longer holds, the old row takes the new file
+over: its id stays, and so does everything keyed on it (text read off the
+picture, annotations, likes on the viewer). Its kind follows the new file, so
+a GIF replaced by an MP4 becomes a video. The Activity page records a **Files
+replaced** event and nothing reaches Discord. When two new files share the
+name (`dance.webp` and `dance.mp4` for one `dance.gif`), nothing is paired and
+the change is reported as before.
+
 **A renamed folder keeps its album.** Every album records the source's own
 `folder_id` (a pCloud `folderid`, which survives a rename), so a sync resolves a
 walked folder like this:

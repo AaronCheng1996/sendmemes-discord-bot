@@ -29,7 +29,7 @@ func TestEverySyncEventHasAnEventType(t *testing.T) {
 
 	for _, s := range []string{
 		entity.SyncEventAlbumCreated, entity.SyncEventFilesAdded, entity.SyncEventAlbumRenamed,
-		entity.SyncEventAlbumMissing, entity.SyncEventFilesRemoved,
+		entity.SyncEventAlbumMissing, entity.SyncEventFilesRemoved, entity.SyncEventFilesReplaced,
 	} {
 		typ, ok := entity.SyncEventType(s)
 		require.True(t, ok, s)

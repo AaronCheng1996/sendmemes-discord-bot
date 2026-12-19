@@ -18,6 +18,11 @@ const (
 	// SyncEventFilesRemoved records files that vanished from a folder that is
 	// itself still there.
 	SyncEventFilesRemoved = "files_removed"
+	// SyncEventFilesReplaced records files that came back as other files of
+	// the same name up to the extension, such as a GIF converted to WebP: the
+	// old row took the new file over, keeping its id and everything keyed on
+	// it, instead of the pair being reported as a removal and a discovery.
+	SyncEventFilesReplaced = "files_replaced"
 )
 
 // SyncEvent records what one sync run changed in one album: content discovered,
@@ -27,8 +32,10 @@ type SyncEvent struct {
 	EventType string `json:"event_type"` // see the SyncEvent* constants
 	AlbumID   int    `json:"album_id,omitempty"`
 	AlbumName string `json:"album_name"`
-	NewImages int    `json:"new_images"`
-	NewVideos int    `json:"new_videos"`
+	// NewImages and NewVideos count the files this run discovered, or on a
+	// replacement the files that took old ones over, by their new kind.
+	NewImages int `json:"new_images"`
+	NewVideos int `json:"new_videos"`
 	// RemovedImages and RemovedVideos count the files this run soft-deleted
 	// because the source no longer lists them.
 	RemovedImages int `json:"removed_images"`
@@ -36,7 +43,8 @@ type SyncEvent struct {
 	// PreviousName is the album's former name on a rename event.
 	PreviousName string `json:"previous_name,omitempty"`
 	// FileNames is a sample of the file names this event is about: discovered
-	// ones for an add event, removed ones for a removal (capped, not exhaustive).
+	// ones for an add event, removed ones for a removal, the new names for a
+	// replacement (capped, not exhaustive).
 	FileNames []string  `json:"file_names,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	// AlbumPath is the album's source path, carried in-memory so the notifier can

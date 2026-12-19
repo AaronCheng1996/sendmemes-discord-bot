@@ -575,6 +575,21 @@ func (mr *MockImagesRepoMockRecorder) ListRandom(ctx, limit any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRandom", reflect.TypeOf((*MockImagesRepo)(nil).ListRandom), ctx, limit)
 }
 
+// ReplaceFile mocks base method.
+func (m *MockImagesRepo) ReplaceFile(ctx context.Context, oldID int, img entity.Image) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReplaceFile", ctx, oldID, img)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReplaceFile indicates an expected call of ReplaceFile.
+func (mr *MockImagesRepoMockRecorder) ReplaceFile(ctx, oldID, img any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplaceFile", reflect.TypeOf((*MockImagesRepo)(nil).ReplaceFile), ctx, oldID, img)
+}
+
 // SetPublicLink mocks base method.
 func (m *MockImagesRepo) SetPublicLink(ctx context.Context, id int, link string) error {
 	m.ctrl.T.Helper()
