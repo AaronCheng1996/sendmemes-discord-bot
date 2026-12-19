@@ -32,6 +32,8 @@ func TestExtPages(t *testing.T) {
 		`[{"name":"a","url":"http://x/?q=1"}]`:                          "plain base",
 		`[{"name":"a","url":"http://user:pw@x"}]`:                       "plain base",
 		`[{"name":"` + strings.Repeat("a", 33) + `","url":"http://x"}]`: "must be 1-32",
+		`[{"name":"a","url":"http://x","key":"two words"}]`:             "printable ASCII",
+		`[{"name":"a","url":"http://x","key":"line\nbreak"}]`:           "printable ASCII",
 	} {
 		err := p.UnmarshalText([]byte(in))
 		if err == nil || !strings.Contains(err.Error(), want) {

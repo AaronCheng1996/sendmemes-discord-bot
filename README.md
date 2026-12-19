@@ -1006,7 +1006,7 @@ Highlights:
 | `VIEWER_API_KEY` | Read-only key for sendmemes-web (`/v1/viewer/*`); unset disables it |
 | `WEB_NSFW_FOLDERS`, `WEB_CACHE_THUMB_MB`, `WEB_CACHE_MEDIA_MB`, `WEB_CACHE_WARM`, `WEB_PUSH`, `WEB_PUSH_CONTACT` | sendmemes-web's settings (see [Viewing site](#viewing-site) and `.env.example`) |
 | `HTTP_WRITE_TIMEOUT` | Longest a single response may take to write (default `10m`); sendmemes-web streams videos through the bot |
-| `EXT_PAGES` | Pages of other services the dashboard shows, served through the bot at `/v1/ext/<name>/`: a JSON list of `{name, title, url}` (see [Pages of other services](#pages-of-other-services-in-the-dashboard)) |
+| `EXT_PAGES` | Pages of other services the dashboard shows, served through the bot at `/v1/ext/<name>/`: a JSON list of `{name, title, url, key}`, `key` optional (see [Pages of other services](#pages-of-other-services-in-the-dashboard)) |
 | `TZ` | Time zone the bot reads cron schedules in, and the one digest periods and the `{date}`/`{time}` placeholders are shown in (the compose files default it to `Asia/Taipei`; unset, it is UTC). The image carries its own zone data. Changing it moves every cron rule: `0 20 * * *` means 20:00 in this zone |
 | `DISCORD_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` | Discord bot identity |
 | `DISCORD_CHANNEL_ID`, `DISCORD_SEND_INTERVAL`, `DISCORD_SEND_HISTORY_SIZE` | Seed the default **scheduled** delivery rule (once, when `delivery_rules` is empty) |
@@ -1317,6 +1317,17 @@ What the service receives:
   under the prefix.
 - The answer is streamed back as it comes, so the page may serve large files.
   WebSockets are not passed through.
+
+The service has no sign-in of its own and is reached over the compose
+network, where anything else on that network could reach it too. Give the
+page a `key` and the bot sends it with every request as
+`Authorization: Bearer <key>` (in place of the browser's, which is withheld);
+the service then refuses whatever lacks it. The key never reaches the
+browser or the dashboard's list:
+
+```ini
+EXT_PAGES=[{"name":"curator","title":"Curator","url":"http://curator:8080","key":"<long random string>"}]
+```
 
 The page runs on the dashboard's origin, so it can do anything the dashboard
 can: list only services you run yourself. If it needs the bot's data, it

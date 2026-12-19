@@ -81,6 +81,7 @@ type page struct {
 	name  string
 	title string
 	base  *url.URL
+	auth  string // "Bearer <key>", or empty
 }
 
 // Pages serves the configured pages.
@@ -124,7 +125,13 @@ func New(cfg config.ExtPages, adminKey string, l logger.Interface) *Pages {
 		}
 
 		base.Path = strings.TrimRight(base.Path, "/")
-		p.pages[c.Name] = page{name: c.Name, title: c.Title, base: base}
+
+		pg := page{name: c.Name, title: c.Title, base: base}
+		if c.Key != "" {
+			pg.auth = "Bearer " + c.Key
+		}
+
+		p.pages[c.Name] = pg
 		p.order = append(p.order, c.Name)
 	}
 
@@ -363,6 +370,12 @@ func (p *Pages) copyRequestHeaders(ctx *fiber.Ctx, req *http.Request, pg page) {
 
 	if len(kept) > 0 {
 		req.Header.Set("Cookie", strings.Join(kept, "; "))
+	}
+
+	// The browser's Authorization was withheld above; this one is the
+	// bot's word to the service that the request came through it.
+	if pg.auth != "" {
+		req.Header.Set("Authorization", pg.auth)
 	}
 
 	req.Header.Set("X-Forwarded-Prefix", Prefix+pg.name)

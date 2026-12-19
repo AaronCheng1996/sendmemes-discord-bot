@@ -23,11 +23,18 @@ type seen struct {
 func setup(t *testing.T, adminKey string, upstream http.HandlerFunc) (*fiber.App, *Pages) {
 	t.Helper()
 
+	return setupPage(t, adminKey, "", upstream)
+}
+
+// setupPage is setup with the page's own key, which may be "".
+func setupPage(t *testing.T, adminKey, pageKey string, upstream http.HandlerFunc) (*fiber.App, *Pages) {
+	t.Helper()
+
 	srv := httptest.NewServer(upstream)
 	t.Cleanup(srv.Close)
 
 	var pages config.ExtPages
-	if err := pages.UnmarshalText([]byte(`[{"name":"curator","title":"Curator","url":"` + srv.URL + `/base"}]`)); err != nil {
+	if err := pages.UnmarshalText([]byte(`[{"name":"curator","title":"Curator","url":"` + srv.URL + `/base","key":"` + pageKey + `"}]`)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -156,6 +163,36 @@ func TestPagePassesOnWithoutTheBotsCredentials(t *testing.T) {
 	want := seen{path: "/base/api/groups/7", query: "x=1&y=%20", prefix: "/v1/ext/curator", cookie: "theirs=v", body: `{"keep":[1,2]}`}
 	if got != want {
 		t.Errorf("the service saw\n %+v\nwant\n %+v", got, want)
+	}
+}
+
+// A page's key goes to its service in place of whatever the browser sent,
+// and the dashboard's list never shows it.
+func TestPageKeyGoesToTheServiceOnly(t *testing.T) {
+	t.Parallel()
+
+	var auth string
+
+	app, _ := setupPage(t, "admin-secret", "page-secret", func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	req := get("/v1/ext/curator/api/albums")
+	req.AddCookie(open(t, app))
+	req.Header.Set("Authorization", "Bearer from-the-browser")
+
+	if resp := do(t, app, req); resp.status != http.StatusNoContent {
+		t.Fatalf("answer %d", resp.status)
+	}
+
+	if auth != "Bearer page-secret" {
+		t.Errorf("the service saw Authorization %q", auth)
+	}
+
+	if list := do(t, app, get("/v1/admin/ext")); strings.Contains(list.body, "page-secret") {
+		t.Errorf("the list shows the key: %s", list.body)
 	}
 }
 

@@ -18,6 +18,10 @@ type ExtPage struct {
 	// URL is where the bot fetches it from, e.g. http://curator:8080. A path
 	// is kept as the base the page's own paths go under.
 	URL string `json:"url"`
+	// Key, when set, goes to the service with every request as
+	// "Authorization: Bearer <key>", so the service can refuse anything on
+	// its network that is not the bot. It never reaches the browser.
+	Key string `json:"key,omitempty"`
 }
 
 // ExtPages is EXT_PAGES, read as a JSON list and checked whole, so a
@@ -27,7 +31,10 @@ type ExtPages []ExtPage
 // ErrExtPages is wrapped by every complaint about EXT_PAGES.
 var ErrExtPages = errors.New("EXT_PAGES")
 
-var extPageName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+var (
+	extPageName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+	extPageKey  = regexp.MustCompile(`^[\x21-\x7e]+$`)
+)
 
 // UnmarshalText reads and checks the list.
 func (p *ExtPages) UnmarshalText(b []byte) error {
@@ -63,6 +70,11 @@ func (p *ExtPages) UnmarshalText(b []byte) error {
 
 		if why := checkExtURL(pg.URL); why != "" {
 			return fmt.Errorf("%w: %s: %s", ErrExtPages, pg.Name, why)
+		}
+
+		pg.Key = strings.TrimSpace(pg.Key)
+		if pg.Key != "" && !extPageKey.MatchString(pg.Key) {
+			return fmt.Errorf("%w: %s: key must be printable ASCII without spaces", ErrExtPages, pg.Name)
 		}
 
 		if pg.Title == "" {
