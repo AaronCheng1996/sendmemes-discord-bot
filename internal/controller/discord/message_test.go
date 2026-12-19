@@ -1,6 +1,8 @@
 package discord
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/AaronCheng1996/sendmemes-discord-bot/internal/entity"
@@ -110,5 +112,75 @@ func TestAlbumEmbed(t *testing.T) {
 	}
 	if noThumb.Footer.Text != "album #1" {
 		t.Errorf("Footer = %q, want %q (no mode suffix)", noThumb.Footer.Text, "album #1")
+	}
+}
+
+func TestAttributeTokens(t *testing.T) {
+	album := testAlbum
+	album.Attributes = []byte(`{
+		"artist": "Miyazaki", "year": 1988, "done": true, "tags": ["cats", "rain", 3],
+		"series": {"name": "Ghibli", "vol": {"n": 2}},
+		"bad key": "x", "{x}": "y", "nothing": null, "rows": [{"a": 1}], "grid": [[1]]
+	}`)
+	tokens := albumTokens(album, 1, albumCounts{}, sendContext{})
+
+	want := map[string]string{
+		"{attr.artist}":       "Miyazaki",
+		"{attr.year}":         "1988",
+		"{attr.done}":         "true",
+		"{attr.tags}":         "cats, rain, 3",
+		"{attr.series.name}":  "Ghibli",
+		"{attr.series.vol.n}": "2",
+	}
+	for k, v := range want {
+		if tokens[k] != v {
+			t.Errorf("%s = %q, want %q", k, tokens[k], v)
+		}
+	}
+
+	for k := range tokens {
+		if strings.HasPrefix(k, "{attr.") && want[k] == "" {
+			t.Errorf("unexpected placeholder %s = %q", k, tokens[k])
+		}
+	}
+
+	const tmpl = "{album} by {attr.artist} ({attr.year}), {attr.missing}"
+	if got := renderCaption(tmpl, tokens, ""); got != "Vacation by Miyazaki (1988), {attr.missing}" {
+		t.Errorf("renderCaption(%q) = %q", tmpl, got)
+	}
+}
+
+func TestAttributeTokensAreBounded(t *testing.T) {
+	album := testAlbum
+	var sb strings.Builder
+	sb.WriteString("{")
+	for i := range maxAttributeTokens + 50 {
+		if i > 0 {
+			sb.WriteString(",")
+		}
+		fmt.Fprintf(&sb, `"k%03d": "v"`, i)
+	}
+	sb.WriteString(`, "deep": {"a": {"b": {"c": {"d": "too deep"}}}}}`)
+	album.Attributes = []byte(sb.String())
+
+	n := 0
+	for k := range albumTokens(album, 1, albumCounts{}, sendContext{}) {
+		if strings.HasPrefix(k, "{attr.") {
+			n++
+		}
+		if k == "{attr.deep.a.b.c.d}" {
+			t.Error("an attribute nested five deep was read")
+		}
+	}
+
+	if n != maxAttributeTokens {
+		t.Errorf("%d attribute placeholders, want %d", n, maxAttributeTokens)
+	}
+
+	album.Attributes = []byte(`not json`)
+	for k := range albumTokens(album, 1, albumCounts{}, sendContext{}) {
+		if strings.HasPrefix(k, "{attr.") {
+			t.Errorf("unreadable attributes gave %s", k)
+		}
 	}
 }

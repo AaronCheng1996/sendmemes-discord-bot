@@ -82,6 +82,11 @@ func (b *Bot) postDiscoveredMedia(ctx context.Context, rule entity.DeliveryRule,
 	// SyncEvent carries only id+name, not a full Album (no send mode/rating to
 	// look up here) — albumEmbed degrades gracefully for the missing fields.
 	album := entity.Album{ID: ev.AlbumID, Name: ev.AlbumName, SourcePath: ev.AlbumPath}
+	// Its attributes are read, though, for the {attr.*} placeholders. A
+	// failed read only leaves those verbatim.
+	if full, err := b.imagesUC.GetAlbumByID(ctx, ev.AlbumID); err == nil {
+		album.Attributes = full.Attributes
+	}
 	// The album totals are what a caption's "now at N files" line reports, so
 	// they are read once per notification rather than per message below.
 	counts := b.albumCounts(ctx, ev.AlbumID)

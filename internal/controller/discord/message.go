@@ -1,7 +1,11 @@
 package discord
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -123,6 +127,7 @@ func albumTokens(album entity.Album, shown int, counts albumCounts, sc sendConte
 		tokens["{last_sent}"] = album.LastSentAt.Format("2006-01-02 15:04")
 	}
 	addAlbumCountTokens(tokens, counts)
+	addAttributeTokens(tokens, album.Attributes)
 	addContextTokens(tokens, sc)
 	return tokens
 }
@@ -139,8 +144,100 @@ func discoveryTokens(album entity.Album, ev entity.SyncEvent, shown int, counts 
 	tokens["{new_videos}"] = strconv.Itoa(ev.NewVideos)
 	tokens["{new_total}"] = strconv.Itoa(ev.NewImages + ev.NewVideos)
 	addAlbumCountTokens(tokens, counts)
+	addAttributeTokens(tokens, album.Attributes)
 	addContextTokens(tokens, sc)
 	return tokens
+}
+
+const (
+	// maxAttributeTokens bounds the {attr.*} placeholders one album yields.
+	maxAttributeTokens = 200
+	// maxAttributeDepth bounds how deep nested attribute objects are read.
+	maxAttributeDepth = 4
+)
+
+// addAttributeTokens exposes an album's attributes as {attr.<key>}
+// placeholders, so whatever keeps them (the dashboard, album.json, another
+// service through the admin API) can fill in a caption. Text, numbers and
+// true/false render as they are, a list of them joined with commas, and a
+// nested object's keys join with dots. Anything else is left out, and so its
+// placeholder stays verbatim, like any other the album lacks.
+func addAttributeTokens(tokens map[string]string, raw json.RawMessage) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+
+	var obj map[string]any
+	if dec.Decode(&obj) != nil {
+		return
+	}
+
+	budget := maxAttributeTokens
+	flattenAttributes(tokens, "", obj, 1, &budget)
+}
+
+// flattenAttributes adds obj's keys under prefix, in key order, until budget
+// runs out.
+func flattenAttributes(tokens map[string]string, prefix string, obj map[string]any, depth int, budget *int) {
+	for _, k := range slices.Sorted(maps.Keys(obj)) {
+		if *budget <= 0 {
+			return
+		}
+
+		if k == "" || strings.ContainsAny(k, "{} \t\r\n") {
+			continue
+		}
+
+		path := prefix + k
+
+		if nested, ok := obj[k].(map[string]any); ok {
+			if depth < maxAttributeDepth {
+				flattenAttributes(tokens, path+".", nested, depth+1, budget)
+			}
+
+			continue
+		}
+
+		if text, ok := attributeText(obj[k]); ok {
+			tokens["{attr."+path+"}"] = text
+			*budget--
+		}
+	}
+}
+
+// attributeText renders one attribute value, ok false for one that has no
+// text form (null, an object, a list holding either).
+func attributeText(v any) (string, bool) {
+	switch v := v.(type) {
+	case string:
+		return v, true
+	case json.Number:
+		return v.String(), true
+	case bool:
+		return strconv.FormatBool(v), true
+	case []any:
+		parts := make([]string, 0, len(v))
+
+		for _, item := range v {
+			if _, isList := item.([]any); isList {
+				return "", false
+			}
+
+			text, ok := attributeText(item)
+			if !ok {
+				return "", false
+			}
+
+			parts = append(parts, text)
+		}
+
+		return strings.Join(parts, ", "), true
+	default:
+		return "", false
+	}
 }
 
 func addContextTokens(tokens map[string]string, sc sendContext) {

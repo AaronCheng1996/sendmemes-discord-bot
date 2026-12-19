@@ -62,6 +62,12 @@ func captionTokens() []CaptionToken {
 		{"{album_images}", captionGroupAlbum, "images the album holds", "86"},
 		{"{album_videos}", captionGroupAlbum, "videos the album holds", "3"},
 		{"{album_total}", captionGroupAlbum, "files the album holds", "89"},
+		{
+			AttributeTokenFamily, captionGroupAlbum,
+			"an album attribute: text, a number, true/false, or a list joined with commas; " +
+				"nested keys join with dots, {attr.series.name}",
+			"Ghibli",
+		},
 
 		{"{mode}", captionGroupScheduled, "the send mode", "Random"},
 		{"{rating}", captionGroupScheduled, "the album's rating", "8"},
@@ -123,6 +129,12 @@ func CaptionTokens() []CaptionToken { return captionTokens() }
 // CaptionContexts returns every context.
 func CaptionContexts() []CaptionContextSpec { return captionContexts() }
 
+// AttributeTokenFamily stands for every {attr.<key>} placeholder: one per
+// attribute an album has, so the table lists the family rather than names it
+// cannot know. CaptionTokensFor leaves it out, since nothing renders it by
+// that name.
+const AttributeTokenFamily = "{attr.KEY}" //nolint:gosec // G101: a caption placeholder, not a credential
+
 // CaptionTokensFor lists the placeholders context renders, in table order, or
 // nil for an unknown context.
 func CaptionTokensFor(context string) []string {
@@ -136,7 +148,7 @@ func CaptionTokensFor(context string) []string {
 	var out []string
 
 	for _, t := range captionTokens() {
-		if slices.Contains(ctxs[i].Groups, t.Group) {
+		if t.Token != AttributeTokenFamily && slices.Contains(ctxs[i].Groups, t.Group) {
 			out = append(out, t.Token)
 		}
 	}

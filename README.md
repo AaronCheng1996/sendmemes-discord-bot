@@ -582,6 +582,7 @@ Title, body, footer and author share one placeholder set. These work everywhere:
 | `{album_id}` | Album id |
 | `{shown}` | Number of files **in this message** |
 | `{album_images}` / `{album_videos}` / `{album_total}` | How much media the **album** holds |
+| `{attr.KEY}` | The album's attribute `KEY` (see below) |
 | `{rule}` / `{channel}` | Name of the delivery rule that sent this / the target channel |
 | `{date}` / `{time}` / `{datetime}` / `{weekday}` | `2006-01-02` / `15:04` / both / `Monday` |
 
@@ -605,6 +606,17 @@ Discovery notifications (`new_album` / `new_files`) additionally get:
 ```
 
 Digest rules get their own set — see [Digest rules](#digest-rules).
+
+`{attr.KEY}` reads the album's attributes, the JSON object set on the Albums
+page, in an `album.json` (see [Sidecar files](#sidecar-files-and-albumjson)), or
+by any service through the admin API. That is how something outside the bot
+puts its own words into captions without the bot calling it on every post:
+with `{"artist": "Miyazaki", "series": {"name": "Ghibli"}, "tags": ["cats",
+"rain"]}`, `{attr.artist}` is `Miyazaki`, `{attr.series.name}` is `Ghibli` and
+`{attr.tags}` is `cats, rain`. Text, numbers and `true`/`false` render as they
+are and lists of them are joined with commas; nested keys join with dots, four
+levels at most, 200 placeholders an album at most. A key the album lacks, or a
+value with no text form, stays verbatim like any other unknown placeholder.
 
 A placeholder outside its context — `{new_images}` in a scheduled send, or a
 typo — is left in the message verbatim rather than rendering as `0`, so a
