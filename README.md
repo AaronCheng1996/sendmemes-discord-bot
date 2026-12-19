@@ -1277,6 +1277,13 @@ An album with `nsfw` on in its Config, or inside one of `WEB_NSFW_FOLDERS`,
 is visible only to accounts you allow. Before putting the site on the internet,
 see [web/README.md](https://github.com/AaronCheng1996/sendmemes-web#running-it-for-real).
 
+## Extending
+
+[docs/extensibility.md](docs/extensibility.md) lists every way to add to the
+bot without forking it (viewer plugins, sidecar files, annotation workers,
+webhooks, custom commands, an HTTP media source) and the tables in the code a
+new send mode, trigger or source is added to.
+
 ## Development workflow
 
 | Task | Command |
